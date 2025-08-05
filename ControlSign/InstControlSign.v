@@ -1,0 +1,105 @@
+/*
+*作者：zzq
+*创建时间：2023-04-05
+*email:3486829357@qq.com
+*github:yunzhong8
+*输入：
+*输出：
+*模块功能：
+*
+*/
+/*************\
+bug:
+\*************/
+`include "DefineBusLenWidth.vh"
+module InstControlSign #(
+    parameter InstNum=20,
+    parameter SignLen=32,
+    parameter AluOpLen=5
+)(
+    input  wire [InstNum-1:0]  i_inst_types,
+    output wire [SignLen-1:0]  o_inst_sign  ,
+    output wire [AluOpLen-1:0] o_inst_aluop
+);
+
+/***************************************input variable define(输入变量定义)**************************************/
+wire  inst_b         ;
+wire  inst_bl        ;
+wire  inst_jirl      ;
+wire  inst_beq       ;
+wire  inst_bne       ;
+wire  inst_lu12i_w   ;
+wire  inst_addi_w    ;
+wire  inst_ld_w      ;
+wire  inst_st_w      ;
+wire  inst_add_w     ;
+wire  inst_sub_w     ;
+wire  inst_slt       ;
+wire  inst_sltu      ;
+wire  inst_nor       ;
+wire  inst_and       ;
+wire  inst_or        ;
+wire  inst_xor       ;
+wire  inst_slli_w    ;
+wire  inst_srli_w    ;
+wire  inst_srai_w    ;
+/***************************************output variable define(输出变量定义)**************************************/
+
+/***************************************parameter define(常量定义)**************************************/
+
+/***************************************inner variable define(内部变量定义)**************************************/
+
+/****************************************input decode(输入解码)***************************************/
+
+assign {inst_add_w, inst_sub_w, inst_slt, inst_sltu, inst_nor, inst_and, inst_or, inst_xor, inst_slli_w, inst_srli_w, inst_srai_w,
+ inst_addi_w, inst_ld_w, inst_st_w, inst_jirl, inst_b, inst_bl, inst_beq, inst_bne, inst_lu12i_w }=i_inst_types;
+/****************************************output code(输出解码)***************************************/
+
+/*******************************complete logical function (逻辑功能实现)*******************************/
+ assign o_inst_sign =  inst_b         ? `BInstSign       :
+ inst_bl        ? `BlInstSign      :
+ inst_jirl      ? `JirlInstSign    :
+ inst_beq       ? `BeqInstSign     :
+ inst_bne       ? `BneInstSign     :
+ inst_lu12i_w   ? `Lu12IwInstSign  :
+ inst_addi_w     ? `AddiwInstSign   :
+ inst_ld_w      ? `LdwInstSign     :
+ inst_st_w      ? `StwInstSign     :
+ inst_add_w     ? `AddwInstSign    :
+ inst_sub_w     ? `SubwInstSign    :
+ inst_slt       ? `SltInstSign     :
+ inst_sltu      ? `SltuInstSign    :
+ inst_nor       ? `NorInstSign     :
+ inst_and       ? `AndInstSign     :
+ inst_or        ? `OrInstSign      :
+ inst_xor       ? `XorInstSign     :
+ inst_slli_w    ? `SlliwInstSign   :
+ inst_srli_w    ? `SrliwInstSign   :
+ inst_srai_w    ? `SraiwInstSign   :  `NoexitInstSign  ;
+ 
+  assign o_inst_aluop = inst_b         ? `AddAluOp :
+ inst_bl        ? `AddAluOp :
+ inst_jirl      ? `AddAluOp :
+ inst_beq       ? `AddAluOp :
+ inst_bne       ? `AddAluOp :
+ inst_lu12i_w   ? `LuiAluOp :
+ inst_addi_w    ? `AddAluOp :
+ inst_ld_w      ? `AddAluOp :
+ inst_st_w      ? `AddAluOp :
+ inst_add_w     ? `AddAluOp :
+ inst_sub_w     ? `SubAluOp :
+ inst_slt       ? `SltAluOp :
+ inst_sltu      ? `SltuAluOp :
+ inst_nor       ? `NorAluOp :
+ inst_and       ? `AndAluOp :
+ inst_or        ? `OrAluOp :
+ inst_xor       ? `XorAluOp :
+ inst_slli_w    ? `SllAluOp :
+ inst_srli_w    ? `SrlAluOp :
+ inst_srai_w    ? `SraAluOp : `AddAluOp ;
+ 
+ 
+
+endmodule
+
+

@@ -1,0 +1,126 @@
+/*
+
+ReadCacheTablePipe  #(
+  parameter PreToDataBusLen=64,
+  parameter ToNextDataBusLen=64
+  ) PipeItem(
+    .clk        (),
+    .rst_n      (),
+    //冲刷信号
+    .i_flush    (),  
+
+    //和上一级握手
+    .i_pre_to_valid      (),
+    .i_pre_to_data_bus   (),
+    .o_now_allowin       (),//allowin传递
+
+    //和下一级握手
+    .i_next_to_allowin   (),//下一级是否允许进入数据
+    .o_to_next_valid     (),//是否有一个有效数据传入下一级
+    .o_to_next_data_bus  ()
+);
+
+*/
+
+
+module ReadCacheTablePipe #(
+  parameter PreToDataBusLen=64,
+  parameter ToNextDataBusLen=64,
+  parameter XLen=32,
+  parameter CacheWayNum=2,
+  parameter CacheLineDataLen=128,
+  parameter CacheTagLen=20,    
+  parameter CacheIndexLen=8,
+  parameter CacheOffsetLen=4
+  )(
+    input  wire  clk      ,
+    input  wire  rst_n    ,
+    //冲刷信号
+    input wire   i_flush  ,
+
+    //和上一级握手
+    input  wire                         i_pre_to_valid     ,
+    input  wire  [PreToDataBusLen-1:0 ] i_pre_to_data_bus ,
+    output wire                         o_now_allowin   ,//allowin传递
+
+    //和cache交互
+    output wire o_cache_re,
+    output wire [CacheIndexLen-1:0]o_cache_raddr,
+    input  wire [CacheTagLen*CacheWayNum-1:0]i_cache_rtags,
+    input  wire [CacheWayNum-1:0]i_cache_rvalids,
+    input  wire [CacheLineDataLen*CacheWayNum-1:0]i_cache_rdatas,
+
+    //触发未命中的状态机接口
+    output wire                         o_is_miss,//输出是否命中的信号
+    output wire  [XLen-1:0]             o_miss_addr,
+
+    input  wire                             i_handled_miss,//表示处理好miss了
+    input  wire   [CacheLineDataLen-1:0]    i_miss_return_data,
+    output wire                             o_accept_return_data_ready,
+
+
+    //和下一级握手
+    input  wire                         i_next_to_allowin  ,//下一级是否允许进入数据
+    output wire                         o_to_next_valid   ,//是否有一个有效数据传入下一级
+    output wire  [ToNextDataBusLen-1:0] o_to_next_data_bus
+);
+
+wire now_valid;
+wire [PreToDataBusLen-1:0 ]now_data;
+
+PipleLineBm #(PreToDataBusLen) CacheAcceptAddrPipeBM_item(
+    .clk                  (clk)                 ,
+    .rst_n                (rst_n)               ,
+    .i_init_value         (0   )                ,  
+
+    //和上一级的握手                           
+    .i_pre_to_now_valid (i_pre_to_valid), //前一级是不是要写入一个有效数据                                                   
+    .i_pre_to_data      (i_pre_to_data_bus), //上一级传入的数据  
+
+    //和下一级（组合逻辑模块）进行握手                                                                           
+    .i_now_allowin (o_now_allowin),//处理当前缓存的组合逻辑的任务是否完成，是不是允许输入一个数据                                                                                                                                                                                                                  
+    .o_now_valid   (now_valid),//当前缓存中是否有一个有效数据  
+    .o_now_data    (now_data)                                                                                                                  
+    //冲刷信号                                                                                                                                                
+    //.input wire i_flush (),   //是否要将缓存中的数据清空                                         
+                                                  
+          
+  );
+
+ReadCacheTable #(PreToDataBusLen,ToNextDataBusLen,
+  XLen,CacheWayNum,CacheLineDataLen,CacheTagLen, 
+  CacheIndexLen,
+  CacheOffsetLen
+) ReadCacheTable_item(
+
+    //和本级缓存的握手信号
+    .i_now_valid   (now_valid&~i_flush), //当前缓存是否保存一个有效数据要被处理
+    .i_now_data    (now_data),//当前缓存中保存的数据  
+    .o_now_allowin (o_now_allowin),  //是否允许缓存存入新数据：条件：当前数据本组合逻辑已经处理完成and下一级流水级允许输入
+
+    //和cache table交互
+    .o_cache_re      (o_cache_re),
+    .o_cache_raddr   (o_cache_raddr),
+    .i_cache_rtags   (i_cache_rtags),
+    .i_cache_rvalids (i_cache_rvalids),
+    .i_cache_rdatas  (i_cache_rdatas),
+
+
+     //触发未命中的状态机接口
+    .o_is_miss         (o_is_miss),//输出是否命中的信号
+    .o_miss_addr       (  o_miss_addr),
+
+
+    .i_handled_miss    (i_handled_miss), //表示处理好miss了
+    .i_miss_return_data(i_miss_return_data),
+    .o_accept_return_data_ready(o_accept_return_data_ready),
+   
+    //和下一级流水级握手信号
+    .i_next_allowin     (i_next_to_allowin),//下一级是否允许输入
+    .o_to_next_valid    (o_to_next_valid),//是否要传给下一级一个有效数据
+    .o_to_next_data_bus (o_to_next_data_bus) //传给下一级的数据
+   
+    
+);
+
+endmodule

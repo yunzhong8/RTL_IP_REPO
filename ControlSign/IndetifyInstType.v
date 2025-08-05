@@ -1,0 +1,76 @@
+/*
+*作者：zzq
+*创建时间：2023-03-31
+*email:3486829357@qq.com
+*github:yunzhong8
+*输入：
+*输出：
+*模块功能：
+*
+*/
+/*************\
+bug:
+\*************/
+
+module IndetifyInstType #(
+    parameter InstLen=32,
+    parameter InstNum=20
+)(
+    input   wire  [InstLen-1:0] i_inst,
+    output  wire [InstNum-1:0] o_inst_type 
+);
+/***************************************parameter define(常量定义)**************************************/
+
+/***************************************variable define(变量定义)**************************************/
+
+wire [InstLen-1:0]inst_i;
+
+wire  inst_b         ;
+wire  inst_bl        ;
+wire  inst_jirl      ;
+wire  inst_beq       ;
+wire  inst_bne       ;
+wire  inst_lu12i_w   ;
+wire  inst_addi_w    ;
+wire  inst_ld_w      ;
+wire  inst_st_w      ;
+wire  inst_add_w     ;
+wire  inst_sub_w     ;
+wire  inst_slt       ;
+wire  inst_sltu      ;
+wire  inst_nor       ;
+wire  inst_and       ;
+wire  inst_or        ;
+wire  inst_xor       ;
+wire  inst_slli_w    ;
+wire  inst_srli_w    ;
+wire  inst_srai_w    ;
+
+assign o_inst_type={inst_add_w, inst_sub_w, inst_slt, inst_sltu, inst_nor, inst_and, inst_or, inst_xor, inst_slli_w, inst_srli_w, inst_srai_w,
+ inst_addi_w, inst_ld_w, inst_st_w, inst_jirl, inst_b, inst_bl, inst_beq, inst_bne, inst_lu12i_w };
+
+/*******************************complete logical function (逻辑功能实现)*******************************/
+assign inst_add_w        = i_inst[31:15] == 17'b00000000000100000;
+assign inst_sub_w        = i_inst[31:15] == 17'b00000000000100010;
+assign inst_slt          = i_inst[31:15] == 17'b00000000000100100;
+assign inst_sltu         = i_inst[31:15] == 17'b00000000000100101;
+assign inst_nor          = i_inst[31:15] == 17'b00000000000101000;
+assign inst_and          = i_inst[31:15] == 17'b00000000000101001;
+assign inst_or           = i_inst[31:15] == 17'b00000000000101010;
+assign inst_xor          = i_inst[31:15] == 17'b00000000000101011;
+assign inst_slli_w       = i_inst[31:15] == 17'b00000000010000001;
+assign inst_srli_w       = i_inst[31:15] == 17'b00000000010001001;
+assign inst_srai_w       = i_inst[31:15] == 17'b00000000010010001;
+assign inst_addi_w       = i_inst[31:22] == 10'b0000001010;
+assign inst_ld_w         = i_inst[31:22] == 10'b0010100010;
+assign inst_st_w         = i_inst[31:22] == 10'b0010100110;
+assign inst_jirl         = i_inst[31:26] == 6'b010011;
+assign inst_b            = i_inst[31:26] == 6'b010100;
+assign inst_bl           = i_inst[31:26] == 6'b010101;
+assign inst_beq          = i_inst[31:26] == 6'b010110;
+assign inst_bne          = i_inst[31:26] == 6'b010111;
+assign inst_lu12i_w      = i_inst[31:25] == 7'b0001010;
+
+   
+endmodule
+
