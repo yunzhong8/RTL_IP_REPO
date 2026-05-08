@@ -58,12 +58,24 @@ wire  inst_xori      ;
 wire  inst_slti      ;
 wire  inst_sltui     ;
 wire  inst_xor       ;
+wire  inst_sll_w     ;
+wire  inst_srl_w     ;
+wire  inst_sra_w     ;
+wire  inst_mul_w     ;
+wire  inst_mulh_w    ;
+wire  inst_mulh_wu   ;
+wire  inst_div_w     ;
+wire  inst_mod_w     ;
+wire  inst_div_wu    ;
+wire  inst_mod_wu    ;
 wire  inst_slli_w    ;
 wire  inst_srli_w    ;
 wire  inst_srai_w    ;
 
 assign o_inst_type={inst_slti, inst_sltui, inst_andi, inst_xori, inst_ld_b, inst_ld_h, inst_ld_bu, inst_ld_hu, inst_st_b, inst_st_h,
- inst_ori, inst_blt, inst_bge, inst_bltu, inst_bgeu, inst_pcaddu12i, inst_add_w, inst_sub_w, inst_slt, inst_sltu, inst_nor, inst_and, inst_or, inst_xor, inst_slli_w, inst_srli_w, inst_srai_w,
+ inst_ori, inst_blt, inst_bge, inst_bltu, inst_bgeu, inst_pcaddu12i, inst_add_w, inst_sub_w, inst_slt, inst_sltu, inst_nor, inst_and, inst_or, inst_xor, inst_sll_w, inst_srl_w, inst_sra_w,
+ inst_mul_w, inst_mulh_w, inst_mulh_wu, inst_div_w, inst_mod_w, inst_div_wu, inst_mod_wu,
+ inst_slli_w, inst_srli_w, inst_srai_w,
  inst_addi_w, inst_ld_w, inst_st_w, inst_jirl, inst_b, inst_bl, inst_beq, inst_bne, inst_lu12i_w };
 
 /*******************************complete logical function (逻辑功能实现)*******************************/
@@ -80,6 +92,16 @@ assign inst_xori         = i_inst[31:22] == 10'b0000001111;
 assign inst_slti         = i_inst[31:22] == 10'b0000001000;
 assign inst_sltui        = i_inst[31:22] == 10'b0000001001;
 assign inst_xor          = i_inst[31:15] == 17'b00000000000101011;
+assign inst_sll_w        = i_inst[31:15] == 17'b00000000000101110;
+assign inst_srl_w        = i_inst[31:15] == 17'b00000000000101111;
+assign inst_sra_w        = i_inst[31:15] == 17'b00000000000110000;
+assign inst_mul_w        = i_inst[31:15] == 17'b00000000000111000;
+assign inst_mulh_w       = i_inst[31:15] == 17'b00000000000111001;
+assign inst_mulh_wu      = i_inst[31:15] == 17'b00000000000111010;
+assign inst_div_w        = i_inst[31:15] == 17'b00000000001000000;
+assign inst_mod_w        = i_inst[31:15] == 17'b00000000001000001;
+assign inst_div_wu       = i_inst[31:15] == 17'b00000000001000010;
+assign inst_mod_wu       = i_inst[31:15] == 17'b00000000001000011;
 assign inst_slli_w       = i_inst[31:15] == 17'b00000000010000001;
 assign inst_srli_w       = i_inst[31:15] == 17'b00000000010001001;
 assign inst_srai_w       = i_inst[31:15] == 17'b00000000010010001;

@@ -58,7 +58,17 @@ assign {o_alu_rh,o_alu_rl}={rh,rl};
 
             `LuiAluOp:  {rh,rl}  = {i_y[19:0], 12'h0000};               //11 lui
             `MulAluOp:  {rh,rl}  = $signed(i_x)*$signed(i_y);  //mul
+            `MulhAluOp: begin
+                {rh,rl} = $signed(i_x)*$signed(i_y);
+                rl = rh;
+                rh = {OperandLen{1'b0}};
+            end
             `MuluAluOp: {rh,rl}  = $unsigned(i_x) * $unsigned(i_y);
+            `MulhuAluOp: begin
+                {rh,rl} = $unsigned(i_x) * $unsigned(i_y);
+                rl = rh;
+                rh = {OperandLen{1'b0}};
+            end
             
             `DivAluOp:  {rh,rl}  = $signed(i_x)   / $signed(i_y);
             `ModAluOp:  {rh,rl}  = $signed(i_x)   % $signed(i_y);

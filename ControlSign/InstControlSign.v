@@ -56,6 +56,16 @@ wire  inst_xori      ;
 wire  inst_slti      ;
 wire  inst_sltui     ;
 wire  inst_xor       ;
+wire  inst_sll_w     ;
+wire  inst_srl_w     ;
+wire  inst_sra_w     ;
+wire  inst_mul_w     ;
+wire  inst_mulh_w    ;
+wire  inst_mulh_wu   ;
+wire  inst_div_w     ;
+wire  inst_mod_w     ;
+wire  inst_div_wu    ;
+wire  inst_mod_wu    ;
 wire  inst_slli_w    ;
 wire  inst_srli_w    ;
 wire  inst_srai_w    ;
@@ -68,7 +78,9 @@ wire  inst_srai_w    ;
 /****************************************input decode(输入解码)***************************************/
 
 assign {inst_slti, inst_sltui, inst_andi, inst_xori, inst_ld_b, inst_ld_h, inst_ld_bu, inst_ld_hu, inst_st_b, inst_st_h,
- inst_ori, inst_blt, inst_bge, inst_bltu, inst_bgeu, inst_pcaddu12i, inst_add_w, inst_sub_w, inst_slt, inst_sltu, inst_nor, inst_and, inst_or, inst_xor, inst_slli_w, inst_srli_w, inst_srai_w,
+ inst_ori, inst_blt, inst_bge, inst_bltu, inst_bgeu, inst_pcaddu12i, inst_add_w, inst_sub_w, inst_slt, inst_sltu, inst_nor, inst_and, inst_or, inst_xor, inst_sll_w, inst_srl_w, inst_sra_w,
+ inst_mul_w, inst_mulh_w, inst_mulh_wu, inst_div_w, inst_mod_w, inst_div_wu, inst_mod_wu,
+ inst_slli_w, inst_srli_w, inst_srai_w,
  inst_addi_w, inst_ld_w, inst_st_w, inst_jirl, inst_b, inst_bl, inst_beq, inst_bne, inst_lu12i_w }=i_inst_types;
 /****************************************output code(输出解码)***************************************/
 
@@ -106,6 +118,16 @@ assign {inst_slti, inst_sltui, inst_andi, inst_xori, inst_ld_b, inst_ld_h, inst_
  inst_slti      ? `SltiInstSign    :
  inst_sltui     ? `SltuiInstSign   :
  inst_xor       ? `XorInstSign     :
+ inst_sll_w     ? `SllwInstSign    :
+ inst_srl_w     ? `SrlwInstSign    :
+ inst_sra_w     ? `SrawInstSign    :
+ inst_mul_w     ? `MulwInstSign    :
+ inst_mulh_w    ? `MulhwInstSign   :
+ inst_mulh_wu   ? `MulhwuInstSign  :
+ inst_div_w     ? `DivwInstSign    :
+ inst_mod_w     ? `ModwInstSign    :
+ inst_div_wu    ? `DivwuInstSign   :
+ inst_mod_wu    ? `ModwuInstSign   :
  inst_slli_w    ? `SlliwInstSign   :
  inst_srli_w    ? `SrliwInstSign   :
  inst_srai_w    ? `SraiwInstSign   :  `NoexitInstSign  ;
@@ -143,6 +165,16 @@ assign {inst_slti, inst_sltui, inst_andi, inst_xori, inst_ld_b, inst_ld_h, inst_
  inst_slti      ? `SltAluOp :
  inst_sltui     ? `SltuAluOp :
  inst_xor       ? `XorAluOp :
+ inst_sll_w     ? `SllAluOp :
+ inst_srl_w     ? `SrlAluOp :
+ inst_sra_w     ? `SraAluOp :
+ inst_mul_w     ? `MulAluOp :
+ inst_mulh_w    ? `MulhAluOp :
+ inst_mulh_wu   ? `MulhuAluOp :
+ inst_div_w     ? `DivAluOp :
+ inst_mod_w     ? `ModAluOp :
+ inst_div_wu    ? `DivuAluOp :
+ inst_mod_wu    ? `ModuAluOp :
  inst_slli_w    ? `SllAluOp :
  inst_srli_w    ? `SrlAluOp :
  inst_srai_w    ? `SraAluOp : `AddAluOp ;
