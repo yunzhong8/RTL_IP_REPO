@@ -64,6 +64,7 @@ assign {o_alu_rh,o_alu_rl}={rh,rl};
             `ModAluOp:  {rh,rl}  = $signed(i_x)   % $signed(i_y);
             `DivuAluOp: {rh,rl}  = $unsigned(i_x) / $unsigned(i_y);
             `ModuAluOp: {rh,rl}  = $unsigned(i_x) % $unsigned(i_y);
+            `PcAddAluOp: {rh,rl} = i_x + {i_y[19:0], 12'h0000};
             default:    {rh,rl} = 0;
         endcase
     end

@@ -46,7 +46,7 @@ module Bht  #(
 
     input wire  i_re,
     input wire  [$clog2(DataDepth)-1:0]i_raddr,
-    input wire  [DataElemLen-1:0] o_bht_state//根据pc预测出的跳转状态
+    output wire  [DataElemLen-1:0] o_bht_state//根据pc预测出的跳转状态
  
        
 );

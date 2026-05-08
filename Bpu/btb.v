@@ -42,8 +42,8 @@ module Btb  #(
 
     input wire i_re,
     input wire  [$clog2(DataDepth)-1:0]i_raddr,
-    input wire  [DataElemLen-1:0] o_rdata,
-    input wire  o_miss //为1表示btb没有命中（因为btb中可能没有保存对应的数据）
+    output wire  [DataElemLen-1:0] o_rdata,
+    output wire  o_miss //为1表示btb没有命中（因为btb中可能没有保存对应的数据）
        
 );
 

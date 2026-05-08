@@ -30,6 +30,11 @@ wire  inst_bl        ;
 wire  inst_jirl      ;
 wire  inst_beq       ;
 wire  inst_bne       ;
+wire  inst_blt       ;
+wire  inst_bge       ;
+wire  inst_bltu      ;
+wire  inst_bgeu      ;
+wire  inst_pcaddu12i ;
 wire  inst_lu12i_w   ;
 wire  inst_addi_w    ;
 wire  inst_ld_w      ;
@@ -47,7 +52,7 @@ wire  inst_slli_w    ;
 wire  inst_srli_w    ;
 wire  inst_srai_w    ;
 
-assign o_inst_type={inst_add_w, inst_sub_w, inst_slt, inst_sltu, inst_nor, inst_and, inst_or, inst_ori, inst_xor, inst_slli_w, inst_srli_w, inst_srai_w,
+assign o_inst_type={inst_ori, inst_blt, inst_bge, inst_bltu, inst_bgeu, inst_pcaddu12i, inst_add_w, inst_sub_w, inst_slt, inst_sltu, inst_nor, inst_and, inst_or, inst_xor, inst_slli_w, inst_srli_w, inst_srai_w,
  inst_addi_w, inst_ld_w, inst_st_w, inst_jirl, inst_b, inst_bl, inst_beq, inst_bne, inst_lu12i_w };
 
 /*******************************complete logical function (逻辑功能实现)*******************************/
@@ -71,7 +76,13 @@ assign inst_b            = i_inst[31:26] == 6'b010100;
 assign inst_bl           = i_inst[31:26] == 6'b010101;
 assign inst_beq          = i_inst[31:26] == 6'b010110;
 assign inst_bne          = i_inst[31:26] == 6'b010111;
+assign inst_blt          = i_inst[31:26] == 6'b011000;
+assign inst_bge          = i_inst[31:26] == 6'b011001;
+assign inst_bltu         = i_inst[31:26] == 6'b011010;
+assign inst_bgeu         = i_inst[31:26] == 6'b011011;
 assign inst_lu12i_w      = i_inst[31:25] == 7'b0001010;
+assign inst_pcaddu12i    = i_inst[31:25] == 7'b0001110;
 
    
 endmodule
+

@@ -28,6 +28,11 @@ wire  inst_bl        ;
 wire  inst_jirl      ;
 wire  inst_beq       ;
 wire  inst_bne       ;
+wire  inst_blt       ;
+wire  inst_bge       ;
+wire  inst_bltu      ;
+wire  inst_bgeu      ;
+wire  inst_pcaddu12i ;
 wire  inst_lu12i_w   ;
 wire  inst_addi_w    ;
 wire  inst_ld_w      ;
@@ -52,7 +57,7 @@ wire  inst_srai_w    ;
 
 /****************************************input decode(输入解码)***************************************/
 
-assign {inst_add_w, inst_sub_w, inst_slt, inst_sltu, inst_nor, inst_and, inst_or, inst_ori, inst_xor, inst_slli_w, inst_srli_w, inst_srai_w,
+assign {inst_ori, inst_blt, inst_bge, inst_bltu, inst_bgeu, inst_pcaddu12i, inst_add_w, inst_sub_w, inst_slt, inst_sltu, inst_nor, inst_and, inst_or, inst_xor, inst_slli_w, inst_srli_w, inst_srai_w,
  inst_addi_w, inst_ld_w, inst_st_w, inst_jirl, inst_b, inst_bl, inst_beq, inst_bne, inst_lu12i_w }=i_inst_types;
 /****************************************output code(输出解码)***************************************/
 
@@ -62,6 +67,11 @@ assign {inst_add_w, inst_sub_w, inst_slt, inst_sltu, inst_nor, inst_and, inst_or
  inst_jirl      ? `JirlInstSign    :
  inst_beq       ? `BeqInstSign     :
  inst_bne       ? `BneInstSign     :
+ inst_blt       ? `BltInstSign     :
+ inst_bge       ? `BgeInstSign     :
+ inst_bltu      ? `BltuInstSign    :
+ inst_bgeu      ? `BgeuInstSign    :
+ inst_pcaddu12i ? `Pcaddu12iInstSign:
  inst_lu12i_w   ? `Lu12IwInstSign  :
  inst_addi_w     ? `AddiwInstSign   :
  inst_ld_w      ? `LdwInstSign     :
@@ -84,6 +94,11 @@ assign {inst_add_w, inst_sub_w, inst_slt, inst_sltu, inst_nor, inst_and, inst_or
  inst_jirl      ? `AddAluOp :
  inst_beq       ? `AddAluOp :
  inst_bne       ? `AddAluOp :
+ inst_blt       ? `AddAluOp :
+ inst_bge       ? `AddAluOp :
+ inst_bltu      ? `AddAluOp :
+ inst_bgeu      ? `AddAluOp :
+ inst_pcaddu12i ? `PcAddAluOp :
  inst_lu12i_w   ? `LuiAluOp :
  inst_addi_w    ? `AddAluOp :
  inst_ld_w      ? `AddAluOp :
@@ -104,4 +119,5 @@ assign {inst_add_w, inst_sub_w, inst_slt, inst_sltu, inst_nor, inst_and, inst_or
  
 
 endmodule
+
 

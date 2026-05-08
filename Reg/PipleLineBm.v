@@ -38,10 +38,10 @@ module PipleLineBm  #(
     //和下一级（组合逻辑模块）进行握手                                                                              
     input wire                  i_now_allowin,   //本级是不是允许输入一个数据                                                                                                                                                                                                             
     output wire                 o_now_valid,//输出缓存中是否由一个有效数据   
-    output wire   [DataLen-1:0] o_now_data       
+    output wire   [DataLen-1:0] o_now_data,       
 
     //冲刷信号                                                                                                                                                
-//    input wire i_flush,   //是否要将缓存中的数据清空                                                                 
+    input wire i_flush   //是否要将缓存中的数据清空                                                                 
                                                
         
 );
@@ -75,8 +75,7 @@ always@(posedge clk)begin
 end
 
  always@(posedge clk)begin
-        if(rst_n == RstEnable  )begin
-//        if(rst_n == RstEnable  ||i_flush)begin
+        if(rst_n == RstEnable  ||i_flush)begin
             validReg <= 1'b0;
         end else if(i_now_allowin)begin
             validReg <= i_pre_to_now_valid;

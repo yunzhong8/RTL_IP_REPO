@@ -189,7 +189,7 @@ wire [DATA_LEN-1:0]update_phy_addrs[FIFO_PHY_UPDATE_MAX_NUM-1:0];
 wire [DATA_LEN-1:0]update_logic_addrs[FIFO_PHY_UPDATE_MAX_NUM-1:0];
 /****************************************input decode(输入解码)***************************************/
 
-//将地址展开成三维数组
+//将地址展开成二维数组
 generate
     for(gen_fifo_index=0;gen_fifo_index<FIFO_WRITE_MAX_NUM;gen_fifo_index=gen_fifo_index+1)begin:generate_write_data
         

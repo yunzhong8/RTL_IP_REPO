@@ -13,11 +13,11 @@ bug:
 \*************/
 //`include xxx.h
 module Double_Data_Relevant#(parameter  RegsAddrLen=5,
-    parameter  RegsDataLen =32,
+    parameter  RegsDataLen =32
 )(
 input wire [RegsAddrLen+RegsDataLen+1:0] i_ex_to_bus,
 input wire [RegsAddrLen+RegsDataLen+1:0] i_mem_to_bus,
-input wire [RegsDataLen*2-1:0]   i_regs_rdatas,
+input wire [(RegsDataLen+1)*2-1:0]   i_regs_rdatas,
 input wire [RegsAddrLen*2+2-1:0] i_regs_raddrs,
 
 output wire [RegsDataLen*2+2-1:0]o_rectify_data
@@ -26,6 +26,7 @@ output wire [RegsDataLen*2+2-1:0]o_rectify_data
 /***************************************input variable define(输入变量定义)**************************************/
 
 wire [RegsDataLen-1:0] i_reg1_read_data,i_reg2_read_data;
+wire i_reg1_read_data_ready,i_reg2_read_data_ready;
 wire [RegsAddrLen-1:0] i_reg1_read_addr,i_reg2_read_addr;
 wire i_reg1_re,i_reg2_re;
 /***************************************output variable define(输出变量定义)**************************************/
@@ -36,7 +37,7 @@ wire [RegsDataLen:0]o_reg1_rectify_data,o_reg2_rectify_data;
 
 /****************************************input decode(输入解码)***************************************/
 assign {i_reg1_re,i_reg1_read_addr,i_reg2_re,i_reg2_read_addr}=i_regs_raddrs;
-assign {i_reg1_read_data,i_reg2_read_data}=i_regs_rdatas;
+assign {i_reg1_read_data_ready,i_reg1_read_data,i_reg2_read_data_ready,i_reg2_read_data}=i_regs_rdatas;
 /****************************************output code(输出解码)***************************************/
 assign o_rectify_data={o_reg1_rectify_data,o_reg2_rectify_data};
 /*******************************complete logical function (逻辑功能实现)*******************************/

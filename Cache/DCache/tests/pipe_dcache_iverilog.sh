@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+test_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+unit_dir="$(git -C "$test_dir" rev-parse --show-toplevel)"
+build_dir="$unit_dir/build/tests/pipe_dcache_iverilog"
+
+mkdir -p "$build_dir"
+
+iverilog -g2012 \
+    -o "$build_dir/PipeDCacheDataPath_iverilog_tb.vvp" \
+    "$test_dir/rtl/PipeDCacheDataPath_iverilog_tb.v" \
+    "$unit_dir/Cache/DCache/PipeDCache/PipeDCacheDataPath.v" \
+    "$unit_dir/Cache/DCache/PipeDCache/HandleHitPipe/DCacheHitFlushPipeDataPath.v" \
+    "$unit_dir/Cache/DCache/PipeDCache/HandleHitPipe/ReadDCacheTable/ReadDCacheTablePipe.v" \
+    "$unit_dir/Cache/DCache/PipeDCache/HandleHitPipe/ReadDCacheTable/ReadDCacheTable.v" \
+    "$unit_dir/Cache/DCache/StateDCache/DCacheNotHitStateCtrl.v" \
+    "$unit_dir/Cache/DCache/StateDCache/DCacheMMIOStateCtrl.v" \
+    "$unit_dir/Cache/CacheUnit/MemmoryCacheSwitchData/dcache/DCacheMemorySwitchDataDram.v" \
+    "$unit_dir/Cache/CacheUnit/cacheTable/dcache/cache_table.v" \
+    "$unit_dir/Cache/CacheUnit/cacheTable/dcache/cache_way.v" \
+    "$unit_dir/Ram/dram.v" \
+    "$unit_dir/deCodeer/log2nDecoder.v" \
+    "$unit_dir/Cache/ICache/PipeICache/HandleHitPipe/AcceptReq.v" \
+    "$unit_dir/Reg/PipleLineBm.v" \
+    "$unit_dir/Cache/CacheUnit/repalceWayId/Rand.v"
+
+vvp "$build_dir/PipeDCacheDataPath_iverilog_tb.vvp"
