@@ -39,6 +39,7 @@ wire  inst_sltu      ;
 wire  inst_nor       ;
 wire  inst_and       ;
 wire  inst_or        ;
+wire  inst_ori       ;
 wire  inst_xor       ;
 wire  inst_slli_w    ;
 wire  inst_srli_w    ;
@@ -51,7 +52,7 @@ wire  inst_srai_w    ;
 
 /****************************************input decode(输入解码)***************************************/
 
-assign {inst_add_w, inst_sub_w, inst_slt, inst_sltu, inst_nor, inst_and, inst_or, inst_xor, inst_slli_w, inst_srli_w, inst_srai_w,
+assign {inst_add_w, inst_sub_w, inst_slt, inst_sltu, inst_nor, inst_and, inst_or, inst_ori, inst_xor, inst_slli_w, inst_srli_w, inst_srai_w,
  inst_addi_w, inst_ld_w, inst_st_w, inst_jirl, inst_b, inst_bl, inst_beq, inst_bne, inst_lu12i_w }=i_inst_types;
 /****************************************output code(输出解码)***************************************/
 
@@ -72,6 +73,7 @@ assign {inst_add_w, inst_sub_w, inst_slt, inst_sltu, inst_nor, inst_and, inst_or
  inst_nor       ? `NorInstSign     :
  inst_and       ? `AndInstSign     :
  inst_or        ? `OrInstSign      :
+ inst_ori       ? `OriInstSign     :
  inst_xor       ? `XorInstSign     :
  inst_slli_w    ? `SlliwInstSign   :
  inst_srli_w    ? `SrliwInstSign   :
@@ -93,6 +95,7 @@ assign {inst_add_w, inst_sub_w, inst_slt, inst_sltu, inst_nor, inst_and, inst_or
  inst_nor       ? `NorAluOp :
  inst_and       ? `AndAluOp :
  inst_or        ? `OrAluOp :
+ inst_ori       ? `OrAluOp :
  inst_xor       ? `XorAluOp :
  inst_slli_w    ? `SllAluOp :
  inst_srli_w    ? `SrlAluOp :
@@ -101,5 +104,4 @@ assign {inst_add_w, inst_sub_w, inst_slt, inst_sltu, inst_nor, inst_and, inst_or
  
 
 endmodule
-
 

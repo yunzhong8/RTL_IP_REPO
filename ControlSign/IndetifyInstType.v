@@ -41,12 +41,13 @@ wire  inst_sltu      ;
 wire  inst_nor       ;
 wire  inst_and       ;
 wire  inst_or        ;
+wire  inst_ori       ;
 wire  inst_xor       ;
 wire  inst_slli_w    ;
 wire  inst_srli_w    ;
 wire  inst_srai_w    ;
 
-assign o_inst_type={inst_add_w, inst_sub_w, inst_slt, inst_sltu, inst_nor, inst_and, inst_or, inst_xor, inst_slli_w, inst_srli_w, inst_srai_w,
+assign o_inst_type={inst_add_w, inst_sub_w, inst_slt, inst_sltu, inst_nor, inst_and, inst_or, inst_ori, inst_xor, inst_slli_w, inst_srli_w, inst_srai_w,
  inst_addi_w, inst_ld_w, inst_st_w, inst_jirl, inst_b, inst_bl, inst_beq, inst_bne, inst_lu12i_w };
 
 /*******************************complete logical function (逻辑功能实现)*******************************/
@@ -57,6 +58,7 @@ assign inst_sltu         = i_inst[31:15] == 17'b00000000000100101;
 assign inst_nor          = i_inst[31:15] == 17'b00000000000101000;
 assign inst_and          = i_inst[31:15] == 17'b00000000000101001;
 assign inst_or           = i_inst[31:15] == 17'b00000000000101010;
+assign inst_ori          = i_inst[31:22] == 10'b0000001110;
 assign inst_xor          = i_inst[31:15] == 17'b00000000000101011;
 assign inst_slli_w       = i_inst[31:15] == 17'b00000000010000001;
 assign inst_srli_w       = i_inst[31:15] == 17'b00000000010001001;
@@ -73,4 +75,3 @@ assign inst_lu12i_w      = i_inst[31:25] == 7'b0001010;
 
    
 endmodule
-
