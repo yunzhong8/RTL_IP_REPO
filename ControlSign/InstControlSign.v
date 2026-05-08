@@ -35,7 +35,13 @@ wire  inst_bgeu      ;
 wire  inst_pcaddu12i ;
 wire  inst_lu12i_w   ;
 wire  inst_addi_w    ;
+wire  inst_ld_b      ;
+wire  inst_ld_h      ;
 wire  inst_ld_w      ;
+wire  inst_ld_bu     ;
+wire  inst_ld_hu     ;
+wire  inst_st_b      ;
+wire  inst_st_h      ;
 wire  inst_st_w      ;
 wire  inst_add_w     ;
 wire  inst_sub_w     ;
@@ -45,6 +51,10 @@ wire  inst_nor       ;
 wire  inst_and       ;
 wire  inst_or        ;
 wire  inst_ori       ;
+wire  inst_andi      ;
+wire  inst_xori      ;
+wire  inst_slti      ;
+wire  inst_sltui     ;
 wire  inst_xor       ;
 wire  inst_slli_w    ;
 wire  inst_srli_w    ;
@@ -57,7 +67,8 @@ wire  inst_srai_w    ;
 
 /****************************************input decode(输入解码)***************************************/
 
-assign {inst_ori, inst_blt, inst_bge, inst_bltu, inst_bgeu, inst_pcaddu12i, inst_add_w, inst_sub_w, inst_slt, inst_sltu, inst_nor, inst_and, inst_or, inst_xor, inst_slli_w, inst_srli_w, inst_srai_w,
+assign {inst_slti, inst_sltui, inst_andi, inst_xori, inst_ld_b, inst_ld_h, inst_ld_bu, inst_ld_hu, inst_st_b, inst_st_h,
+ inst_ori, inst_blt, inst_bge, inst_bltu, inst_bgeu, inst_pcaddu12i, inst_add_w, inst_sub_w, inst_slt, inst_sltu, inst_nor, inst_and, inst_or, inst_xor, inst_slli_w, inst_srli_w, inst_srai_w,
  inst_addi_w, inst_ld_w, inst_st_w, inst_jirl, inst_b, inst_bl, inst_beq, inst_bne, inst_lu12i_w }=i_inst_types;
 /****************************************output code(输出解码)***************************************/
 
@@ -74,7 +85,13 @@ assign {inst_ori, inst_blt, inst_bge, inst_bltu, inst_bgeu, inst_pcaddu12i, inst
  inst_pcaddu12i ? `Pcaddu12iInstSign:
  inst_lu12i_w   ? `Lu12IwInstSign  :
  inst_addi_w     ? `AddiwInstSign   :
+ inst_ld_b      ? `LdbInstSign     :
+ inst_ld_h      ? `LdhInstSign     :
  inst_ld_w      ? `LdwInstSign     :
+ inst_ld_bu     ? `LdbuInstSign    :
+ inst_ld_hu     ? `LdhuInstSign    :
+ inst_st_b      ? `StbInstSign     :
+ inst_st_h      ? `SthInstSign     :
  inst_st_w      ? `StwInstSign     :
  inst_add_w     ? `AddwInstSign    :
  inst_sub_w     ? `SubwInstSign    :
@@ -84,6 +101,10 @@ assign {inst_ori, inst_blt, inst_bge, inst_bltu, inst_bgeu, inst_pcaddu12i, inst
  inst_and       ? `AndInstSign     :
  inst_or        ? `OrInstSign      :
  inst_ori       ? `OriInstSign     :
+ inst_andi      ? `AndiInstSign    :
+ inst_xori      ? `XoriInstSign    :
+ inst_slti      ? `SltiInstSign    :
+ inst_sltui     ? `SltuiInstSign   :
  inst_xor       ? `XorInstSign     :
  inst_slli_w    ? `SlliwInstSign   :
  inst_srli_w    ? `SrliwInstSign   :
@@ -101,7 +122,13 @@ assign {inst_ori, inst_blt, inst_bge, inst_bltu, inst_bgeu, inst_pcaddu12i, inst
  inst_pcaddu12i ? `PcAddAluOp :
  inst_lu12i_w   ? `LuiAluOp :
  inst_addi_w    ? `AddAluOp :
+ inst_ld_b      ? `AddAluOp :
+ inst_ld_h      ? `AddAluOp :
  inst_ld_w      ? `AddAluOp :
+ inst_ld_bu     ? `AddAluOp :
+ inst_ld_hu     ? `AddAluOp :
+ inst_st_b      ? `AddAluOp :
+ inst_st_h      ? `AddAluOp :
  inst_st_w      ? `AddAluOp :
  inst_add_w     ? `AddAluOp :
  inst_sub_w     ? `SubAluOp :
@@ -111,6 +138,10 @@ assign {inst_ori, inst_blt, inst_bge, inst_bltu, inst_bgeu, inst_pcaddu12i, inst
  inst_and       ? `AndAluOp :
  inst_or        ? `OrAluOp :
  inst_ori       ? `OrAluOp :
+ inst_andi      ? `AndAluOp :
+ inst_xori      ? `XorAluOp :
+ inst_slti      ? `SltAluOp :
+ inst_sltui     ? `SltuAluOp :
  inst_xor       ? `XorAluOp :
  inst_slli_w    ? `SllAluOp :
  inst_srli_w    ? `SrlAluOp :
@@ -119,5 +150,3 @@ assign {inst_ori, inst_blt, inst_bge, inst_bltu, inst_bgeu, inst_pcaddu12i, inst
  
 
 endmodule
-
-

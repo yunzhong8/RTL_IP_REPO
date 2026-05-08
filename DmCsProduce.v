@@ -56,10 +56,10 @@ assign mem_rwaddr_low2 = i_mem_rwaddr[1:0];
                 HalfWord:begin//半字0扩展
                     case(mem_rwaddr_low2[1])
                         1'b0:begin
-                            mem_w_cs = 4'b1100;
+                            mem_w_cs = 4'b0011;
                         end
                         default:begin
-                            mem_w_cs = 4'b0011;
+                            mem_w_cs = 4'b1100;
                         end
                     endcase    
                 end
