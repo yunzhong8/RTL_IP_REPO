@@ -150,7 +150,7 @@ assign o_miss_addr = i_now_data;
 assign o_accept_return_data_ready =  i_now_valid&i_next_allowin;
 
 //返回数据给CPU
-assign o_to_next_data_bus = cache_hit ? cache_rdatas[hit_way_id] : i_miss_return_data;
+assign o_to_next_data_bus = {i_now_data,cache_hit ? cache_rdatas[hit_way_id] : i_miss_return_data};
  
 
 // 握手

@@ -67,6 +67,25 @@ module ReadCacheTablePipe #(
 
 wire now_valid;
 wire [PreToDataBusLen-1:0 ]now_data;
+wire raw_to_next_valid;
+wire [ToNextDataBusLen-1:0]raw_to_next_data_bus;
+wire raw_is_miss;
+wire [XLen-1:0]raw_miss_addr;
+reg  [XLen-1:0]miss_addr_reg;
+
+always @(posedge clk)begin
+    if(~rst_n|i_flush)begin
+        miss_addr_reg <= {XLen{1'b0}};
+    end else if(raw_is_miss)begin
+        miss_addr_reg <= raw_miss_addr;
+    end
+end
+
+assign o_is_miss         = raw_is_miss;
+assign o_miss_addr       = raw_miss_addr;
+assign o_to_next_valid   = raw_to_next_valid;
+assign o_to_next_data_bus = i_handled_miss ? {miss_addr_reg,raw_to_next_data_bus[CacheLineDataLen-1:0]} :
+                                             raw_to_next_data_bus;
 
 PipleLineBm #(PreToDataBusLen) CacheAcceptAddrPipeBM_item(
     .clk                  (clk)                 ,
@@ -108,8 +127,8 @@ ReadCacheTable #(PreToDataBusLen,ToNextDataBusLen,
 
 
      //触发未命中的状态机接口
-    .o_is_miss         (o_is_miss),//输出是否命中的信号
-    .o_miss_addr       (  o_miss_addr),
+    .o_is_miss         (raw_is_miss),//输出是否命中的信号
+    .o_miss_addr       (raw_miss_addr),
 
 
     .i_handled_miss    (i_handled_miss), //表示处理好miss了
@@ -118,8 +137,8 @@ ReadCacheTable #(PreToDataBusLen,ToNextDataBusLen,
    
     //和下一级流水级握手信号
     .i_next_allowin     (i_next_to_allowin),//下一级是否允许输入
-    .o_to_next_valid    (o_to_next_valid),//是否要传给下一级一个有效数据
-    .o_to_next_data_bus (o_to_next_data_bus) //传给下一级的数据
+    .o_to_next_valid    (raw_to_next_valid),//是否要传给下一级一个有效数据
+    .o_to_next_data_bus (raw_to_next_data_bus) //传给下一级的数据
    
     
 );

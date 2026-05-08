@@ -69,6 +69,7 @@ module IcachePipeDataPath  #(
     //Cache返回CPU的访问请求的结果
     i_access_cache_rdata_ready,//外部CPU不一定能接收我这个data
     o_cache_rdata_valid,
+    o_cache_raddr,
     o_cache_rdata,//返回cache的读出数据
 
 
@@ -108,6 +109,7 @@ module IcachePipeDataPath  #(
     //Cache返回CPU的访问请求的结果
     input  wire i_access_cache_rdata_ready;//外部CPU不一定能接收我这个data
     output wire o_cache_rdata_valid;
+    output wire [XLen-1:0]o_cache_raddr;
     output wire [CacheLineDataLen-1:0]o_cache_rdata;//返回cache的读出数据
 
 
@@ -193,6 +195,7 @@ CacheHitFlushPipeDataPath  #(
 
     //CPU数据握手信号
     .o_rdata_ok (o_cache_rdata_valid)   ,//输出数据准备好啦
+    .o_raddr    (o_cache_raddr),
     .o_rdata    (o_cache_rdata),//输出查找到的数据
     .i_access_cache_rdata_ready(i_access_cache_rdata_ready),
 

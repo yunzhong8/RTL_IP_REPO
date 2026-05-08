@@ -72,6 +72,7 @@ module CacheHitFlushPipeDataPath  #(
 
     //CPU数据握手信号
     o_rdata_ok    ,//输出数据准备好啦
+    o_raddr,
     o_rdata,//输出查找到的数据
     i_access_cache_rdata_ready,
 
@@ -116,6 +117,7 @@ module CacheHitFlushPipeDataPath  #(
 
     //CPU数据握手信号
     output wire                         o_rdata_ok    ;//输出数据准备好啦
+    output wire      [XLen-1:0]          o_raddr;
     output wire      [CacheLineDataLen-1:0]  o_rdata;//输出查找到的数据
     input  wire i_access_cache_rdata_ready;//外部CPU不一定能接收我这个data
 
@@ -167,7 +169,7 @@ XLen,XLen
 
 
 ReadCacheTablePipe  #(
-  XLen,CacheLineDataLen,
+  XLen,XLen+CacheLineDataLen,
 
   XLen,CacheWayNum,CacheLineDataLen,
   TagLen,CacheIndexLen,CacheOffsetLen
@@ -203,7 +205,7 @@ ReadCacheTablePipe  #(
     //和下一级握手
     .i_next_to_allowin   (i_access_cache_rdata_ready),//下一级是否允许进入数据
     .o_to_next_valid     (o_rdata_ok),//是否有一个有效数据传入下一级
-    .o_to_next_data_bus  (o_rdata)
+    .o_to_next_data_bus  ({o_raddr,o_rdata})
 );
     
 endmodule

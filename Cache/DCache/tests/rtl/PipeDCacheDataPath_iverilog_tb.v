@@ -149,6 +149,7 @@ module PipeDCacheDataPath_iverilog_tb;
     task accept_load_return;
         input [31:0] data;
         begin
+            $display("wait load return expect=%h time=%0t", data, $time);
             wait_count = 0;
             while((!o_cache_rdata_valid) && wait_count < 16)begin
                 wait_clk();
@@ -165,12 +166,16 @@ module PipeDCacheDataPath_iverilog_tb;
 
     task accept_store_return;
         begin
+            $display("wait store return time=%0t", $time);
             wait_count = 0;
             while((!o_store_finish_valid) && wait_count < 16)begin
                 wait_clk();
                 wait_count = wait_count+1;
             end
             check(o_store_finish_valid, "expected store finish valid");
+            i_access_cache_rdata_ready = 1'b1;
+            wait_clk();
+            i_access_cache_rdata_ready = 1'b0;
             wait_clk();
         end
     endtask
@@ -222,6 +227,7 @@ module PipeDCacheDataPath_iverilog_tb;
         rst_n = 1'b1;
         wait_clk();
 
+        $display("case refill load");
         send_req(1'b0,1'b0,32'h0000_1000,32'd0,4'd0);
         wait_ar(32'h0000_1000);
         wait_ar(32'h0000_1004);
@@ -233,6 +239,7 @@ module PipeDCacheDataPath_iverilog_tb;
         send_r(32'h4444_4444);
         accept_load_return(32'h1111_1111);
 
+        $display("case pipe hit loads");
         check(o_accept_req_ready, "pipe dcache should accept first hit request");
         i_access_cache_we  = 1'b0;
         i_uncache          = 1'b0;
@@ -249,6 +256,7 @@ module PipeDCacheDataPath_iverilog_tb;
         accept_load_return(32'h2222_2222);
         accept_load_return(32'h3333_3333);
 
+        $display("case store hit then load");
         send_req(1'b1,1'b0,32'h0000_1004,32'haaaa_bbbb,4'b1111);
         wait_clk();
         accept_store_return();
@@ -257,11 +265,13 @@ module PipeDCacheDataPath_iverilog_tb;
         wait_clk();
         accept_load_return(32'haaaa_bbbb);
 
+        $display("case mmio read");
         send_req(1'b0,1'b1,32'hbfd0_03f8,32'd0,4'd0);
         wait_ar(32'hbfd0_03f8);
         send_r(32'hdead_beef);
         accept_load_return(32'hdead_beef);
 
+        $display("case mmio write");
         send_req(1'b1,1'b1,32'hbfd0_03fc,32'h1234_5678,4'b1111);
         accept_w(32'hbfd0_03fc,32'h1234_5678,4'b1111);
         send_b();
