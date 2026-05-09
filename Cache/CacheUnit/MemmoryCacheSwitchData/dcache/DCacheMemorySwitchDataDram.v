@@ -96,12 +96,14 @@ reg  mmio_we;
 reg [DataNumLenLog2-1:0] write_data_counter_value;
 reg [DataNumLenLog2-1:0] send_addr_counter_value;
 reg [DataNumLenLog2-1:0] accept_data_counter_value;
+reg [DataNumLenLog2:0] read_pending_count;
 reg [DataElemLen-1:0] save_data[DataNumLen-1:0];
 reg [DataElemLen-1:0] mmio_rdata;
 reg send_addr_finish;
 
 wire miss_req_fire,mmio_req_fire;
 wire w_fire,b_fire,ar_fire,accept_data_fire;
+wire read_data_can_accept;
 wire write_data_done,send_addr_done,accept_data_done;
 wire mmio_write_done,mmio_read_done;
 wire [AddrLen-1:0] read_block_base_addr,write_block_base_addr;
@@ -176,6 +178,7 @@ end
 assign w_fire           = o_mem_wdata_valid&i_mem_wdata_ready;
 assign b_fire           = i_mem_bvalid&o_mem_bready;
 assign ar_fire          = o_mem_re&i_mem_raddr_ready;
+assign read_data_can_accept = cs_eq_miss_access&(read_pending_count!={(DataNumLenLog2+1){1'b0}});
 assign accept_data_fire = i_mem_rdata_valid&o_mem_rdata_ready;
 assign write_data_done  = cs_eq_miss_writeback&w_fire&(write_data_counter_value==CounterMaxNum);
 assign send_addr_done   = cs_eq_miss_access&ar_fire&(send_addr_counter_value==CounterMaxNum);
@@ -225,6 +228,18 @@ end
 
 always @(posedge clk)begin
     if(~rst_n)begin
+        read_pending_count <= {(DataNumLenLog2+1){1'b0}};
+    end else if(miss_req_fire|mmio_req_fire|(cs_eq_miss_return&i_miss_rdata_ready))begin
+        read_pending_count <= {(DataNumLenLog2+1){1'b0}};
+    end else if(ar_fire&(~accept_data_fire))begin
+        read_pending_count <= read_pending_count+1'b1;
+    end else if((~ar_fire)&accept_data_fire)begin
+        read_pending_count <= read_pending_count-1'b1;
+    end
+end
+
+always @(posedge clk)begin
+    if(~rst_n)begin
         mmio_rdata <= {DataElemLen{1'b0}};
     end else if(cs_eq_mmio_read_data&accept_data_fire)begin
         mmio_rdata <= i_mem_rdata;
@@ -255,7 +270,7 @@ assign o_mem_bready      = cs_eq_miss_waitb|cs_eq_mmio_waitb;
 
 assign o_mem_re          = (cs_eq_miss_access&(~send_addr_finish))|cs_eq_mmio_read_addr;
 assign o_mem_raddr       = cs_eq_mmio_read_addr ? mmio_addr : (read_block_base_addr|{{(AddrLen-BlockAddrOffsetLen){1'b0}},send_addr_counter_value,2'b0});
-assign o_mem_rdata_ready = cs_eq_miss_access|cs_eq_mmio_read_data;
+assign o_mem_rdata_ready = read_data_can_accept|cs_eq_mmio_read_data;
 
 assign o_miss_rdata_valid = cs_eq_miss_return;
 assign o_mmio_data_valid  = cs_eq_mmio_return;

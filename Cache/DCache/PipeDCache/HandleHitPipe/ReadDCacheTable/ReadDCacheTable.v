@@ -87,6 +87,7 @@ wire [CacheTagLen-1:0] cache_rtags[CacheWayNum-1:0];
 wire [WayIdLen-1:0] hit_way;
 wire [WayIdLen-1:0] victim_way;
 wire [WayIdLen-1:0] rand_way;
+wire miss_req_fire;
 wire cache_hit;
 wire hit_load;
 wire hit_store;
@@ -129,7 +130,8 @@ assign o_cache_raddr = req_index;
 assign cache_hit = (i_cache_rvalids[0]&(cache_rtags[0]==req_tag))|
                    (i_cache_rvalids[1]&(cache_rtags[1]==req_tag));
 assign hit_way = (i_cache_rvalids[1]&(cache_rtags[1]==req_tag)) ? {{(WayIdLen-1){1'b0}},1'b1} : {WayIdLen{1'b0}};
-assign victim_way = replace_way;
+assign miss_req_fire = need_miss&i_not_hit_ready;
+assign victim_way = miss_req_fire ? rand_way : replace_way;
 
 Rand #(
     CacheWayNum
@@ -211,7 +213,7 @@ always @(posedge clk)begin
                 return_data <= req_wdata;
             end
         end
-        if(need_miss)begin
+        if(miss_req_fire)begin
             replace_way <= rand_way;
         end
     end
@@ -221,7 +223,7 @@ assign o_load_data_valid = return_valid&(~return_is_store);
 assign o_load_data = return_data;
 assign o_store_finish_valid = return_valid&return_is_store;
 
-assign o_not_hit_req = need_miss&i_not_hit_ready;
+assign o_not_hit_req = miss_req_fire;
 assign o_not_hit_writeback_en = i_cache_rdirtys[victim_way]&i_cache_rvalids[victim_way];
 assign o_not_hit_refill_addr = req_block_base_addr;
 assign o_not_hit_writeback_addr = {cache_rtags[victim_way],req_index,{CacheOffsetLen{1'b0}}};
