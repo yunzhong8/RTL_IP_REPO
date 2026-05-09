@@ -39,7 +39,9 @@ module Arith_Logic_Unit#(
 reg [OperandLen-1:0] rl;
 reg [OperandLen-1:0] rh;
 reg mul_req_valid;
+reg div_req_valid;
 reg complex_running;
+reg complex_flush_reg;
 reg [OpLen-1:0] complex_aluop;
 reg [OperandLen-1:0] complex_x;
 reg [OperandLen-1:0] complex_y;
@@ -56,8 +58,10 @@ wire [31:0] div_remainder;
 wire div_signed;
 wire complex_ready;
 wire div_running;
+wire mul_running;
 wire [OpLen-1:0] calc_aluop;
 wire complex_rst_n;
+wire complex_inner_rst_n;
 /****************************************input decode(输入解码)***************************************/
 localparam ShamtLen=$clog2(OperandLen);
 
@@ -67,18 +71,21 @@ assign is_div_op = (i_aluop==`DivAluOp)|(i_aluop==`ModAluOp)|
                    (i_aluop==`DivuAluOp)|(i_aluop==`ModuAluOp);
 assign is_complex_op = is_mul_op|is_div_op;
 assign div_signed = (complex_aluop==`DivAluOp)|(complex_aluop==`ModAluOp);
+assign mul_running = complex_running&((complex_aluop==`MulAluOp)|(complex_aluop==`MulhAluOp)|
+                                      (complex_aluop==`MuluAluOp)|(complex_aluop==`MulhuAluOp));
 assign div_running = complex_running&((complex_aluop==`DivAluOp)|(complex_aluop==`ModAluOp)|
                                       (complex_aluop==`DivuAluOp)|(complex_aluop==`ModuAluOp));
-assign complex_ready = mul_ready|div_ready;
+assign complex_ready = (mul_running&mul_ready)|(div_running&div_ready);
 assign calc_aluop = complex_running ? complex_aluop : i_aluop;
-assign complex_rst_n = rst_n&(~i_flush);
+assign complex_rst_n = rst_n;
+assign complex_inner_rst_n = rst_n&(~complex_flush_reg);
 /****************************************output code(输出解码)***************************************/
 assign {o_alu_rh,o_alu_rl}={rh,rl};
 assign o_ready = complex_running ? complex_ready : (~is_complex_op);
 /*******************************complete logical function (逻辑功能实现)*******************************/
 wallace_mul_cycle wallace_mul_cycle_item(
     .clk(clk),
-    .rst_n(complex_rst_n),
+    .rst_n(complex_inner_rst_n),
     .i_valid(mul_req_valid),
     .o_accept(mul_accept),
     .i_sign((complex_aluop==`MulAluOp)|(complex_aluop==`MulhAluOp)),
@@ -90,8 +97,8 @@ wallace_mul_cycle wallace_mul_cycle_item(
 
 Div #(OperandLen) Div_item(
     .clk(clk),
-    .rst_n(complex_rst_n),
-    .div_en_i(div_running),
+    .rst_n(complex_inner_rst_n),
+    .div_en_i(div_req_valid),
     .div_signed_i(div_signed),
     .divisor_i(complex_y),
     .dividend_i(complex_x),
@@ -103,18 +110,25 @@ Div #(OperandLen) Div_item(
 always @(posedge clk)begin
     if(~complex_rst_n)begin
         mul_req_valid <= 1'b0;
+        div_req_valid <= 1'b0;
         complex_running <= 1'b0;
+        complex_flush_reg <= 1'b0;
         complex_aluop <= {OpLen{1'b0}};
         complex_x <= {OperandLen{1'b0}};
         complex_y <= {OperandLen{1'b0}};
     end else begin
+        complex_flush_reg <= i_flush;
         mul_req_valid <= 1'b0;
-        if(i_valid&is_complex_op&(~complex_running))begin
+        div_req_valid <= 1'b0;
+        if(complex_flush_reg)begin
+            complex_running <= 1'b0;
+        end else if(i_valid&is_complex_op&(~complex_running))begin
             complex_running <= 1'b1;
             complex_aluop <= i_aluop;
             complex_x <= i_x;
             complex_y <= i_y;
             mul_req_valid <= is_mul_op;
+            div_req_valid <= is_div_op;
         end else if(complex_ready)begin
             complex_running <= 1'b0;
         end

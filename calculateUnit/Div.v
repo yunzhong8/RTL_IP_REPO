@@ -42,27 +42,47 @@ module Div #(parameter AluOperLen=32)(
 
 /***************************************parameter define(常量定义)**************************************/
 localparam RstEnable=1'b0;
+localparam DivIdle  = 2'd0;
+localparam DivShift = 2'd1;
+localparam DivSub   = 2'd2;
+localparam DivCommit= 2'd3;
 /***************************************inner variable define(内部变量定义)**************************************/
 wire [AluOperLen-1:0]unsign_divisor,unsign_dividend;//无符号形式
 wire divisor_sign ,dividend_sign;
 wire quotient_sign,remainder_sign;
+reg quotient_sign_reg,remainder_sign_reg;
+reg div_signed_reg;
 reg [5:0]count;//计数器
+reg [1:0]div_state;
 //运算过程中的商和余数  
 reg [31:0]process_quotient ;
 reg [31:0]process_remainder;
+reg [31:0]process_divisor;
+reg [63:0]shift_divisor;
+reg [32:0]sub_result;
+reg sub_ge;
+reg [31:0]quotient_reg;
+reg [31:0]remainder_reg;
 
 
 //除数扩展
-wire [63:0]expend_unsign_divisor; 
+wire [32:0]sub_result_next;
+wire sub_ge_next;
+wire [31:0]commit_quotient;
+wire [31:0]commit_remainder;
+wire [31:0]negative_commit_quotient;
+wire [31:0]negative_commit_remainder;
+wire [31:0]final_quotient;
+wire [31:0]final_remainder;
 
 
 
 /*******************************complete logical function (逻辑功能实现)*******************************/
 //将有符号补码转成原码,负数将数值位[30:0]按位取反+1，同时设置符号位=0,原码的符号位=补码的[31]
-wire [AluOperLen-1:0]negative_divsor_source_code   = {1'b0,(~divisor_i[30:0])+31'd1};
-wire [AluOperLen-1:0]negative_dividend_source_code = {1'b0,(~dividend_i[30:0])+31'd1} ;
-assign unsign_divisor  = div_signed_i ? (divisor_i[31]  ? {1'b0,negative_divsor_source_code[30:0] }  : divisor_i[31:0]) : divisor_i[31:0];
-assign unsign_dividend = div_signed_i ? (dividend_i[31] ? {1'b0,negative_dividend_source_code[30:0]} : dividend_i     ) : dividend_i;
+wire [AluOperLen-1:0]negative_divsor_source_code   = (~divisor_i)+{{(AluOperLen-1){1'b0}},1'b1};
+wire [AluOperLen-1:0]negative_dividend_source_code = (~dividend_i)+{{(AluOperLen-1){1'b0}},1'b1} ;
+assign unsign_divisor  = div_signed_i ? (divisor_i[31]  ? negative_divsor_source_code   : divisor_i[31:0]) : divisor_i[31:0];
+assign unsign_dividend = div_signed_i ? (dividend_i[31] ? negative_dividend_source_code : dividend_i     ) : dividend_i;
 //获取除数和被除数符号
 assign divisor_sign = divisor_i[31];
 assign dividend_sign = dividend_i[31] ;
@@ -70,22 +90,78 @@ assign dividend_sign = dividend_i[31] ;
 //商的符号等于被除数异或除数，余数符号和被除数相同
 assign quotient_sign  =  divisor_sign ^ dividend_sign;
 assign remainder_sign = dividend_sign;
-//
-assign expend_unsign_divisor = unsign_divisor << count;
+assign sub_result_next = {1'b0,process_remainder}-{1'b0,shift_divisor[31:0]};
+assign sub_ge_next     = (shift_divisor[63:32]==32'd0)&(~sub_result_next[32]);
+assign commit_quotient = process_quotient | (sub_ge ? (32'd1 << count[4:0]) : 32'd0);
+assign commit_remainder = sub_ge ? sub_result[31:0] : process_remainder;
+assign negative_commit_quotient = (~commit_quotient)+32'd1;
+assign negative_commit_remainder = (~commit_remainder)+32'd1;
+assign final_quotient = div_signed_reg ? ( quotient_sign_reg && (commit_quotient!=32'd0)   ? negative_commit_quotient  : commit_quotient) : commit_quotient;
+assign final_remainder = div_signed_reg ? ( remainder_sign_reg && (commit_remainder!=32'd0) ? negative_commit_remainder : commit_remainder) : commit_remainder;
 
-//周期计数
 always @(posedge clk)begin
     if(rst_n == RstEnable)begin
+        div_state <= DivIdle;
         count <= 6'd31;
-    end else if ( div_en_i && count == 6'd63)begin
-        count <= 6'd31;
-    end else if (div_en_i)begin
-        count <= count -6'd1;
+        process_quotient  <= 32'd0;
+        process_remainder <= 32'd0;
+        process_divisor <= 32'd0;
+        shift_divisor <= 64'd0;
+        sub_result <= 33'd0;
+        sub_ge <= 1'b0;
+        quotient_reg <= 32'd0;
+        remainder_reg <= 32'd0;
+        quotient_sign_reg <= 1'b0;
+        remainder_sign_reg <= 1'b0;
+        div_signed_reg <= 1'b0;
+        finished_o  <= 1'b0;
     end else begin
-        count <= count ;
+        finished_o <= 1'b0;
+        case(div_state)
+            DivIdle:begin
+                if(div_en_i)begin
+                    count <= 6'd31;
+                    process_quotient  <= 32'd0;
+                    process_remainder <= unsign_dividend;
+                    process_divisor <= unsign_divisor;
+                    quotient_sign_reg <= quotient_sign;
+                    remainder_sign_reg <= remainder_sign;
+                    div_signed_reg <= div_signed_i;
+                    div_state <= DivShift;
+                end
+            end
+            DivShift:begin
+                shift_divisor <= {32'd0,process_divisor} << count;
+                div_state <= DivSub;
+            end
+            DivSub:begin
+                sub_result <= sub_result_next;
+                sub_ge <= sub_ge_next;
+                div_state <= DivCommit;
+            end
+            DivCommit:begin
+                process_quotient[count] <= sub_ge;
+                if(sub_ge)begin
+                    process_remainder <= sub_result[31:0];
+                end
+                if(count==6'd0)begin
+                    div_state <= DivIdle;
+                    quotient_reg <= final_quotient;
+                    remainder_reg <= final_remainder;
+                    finished_o <= 1'b1;
+                end else begin
+                    count <= count-6'd1;
+                    div_state <= DivShift;
+                end
+            end
+            default:begin
+                div_state <= DivIdle;
+            end
+        endcase
     end
 end
 
+/*
 always @(posedge clk)begin
     if(rst_n == RstEnable)begin
         process_quotient  <= 33'd0;
@@ -125,10 +201,9 @@ always @(posedge clk)begin
         finished_o <= 1'b0;
     end
 end
+*/
 //将商的绝对值根据符号转为补码形式
-wire [AluOperLen-1:0]negative_quotient_complement_o = {quotient_sign,(~process_quotient [30:0])+31'd1};
-wire [AluOperLen-1:0]negative_remainder_complement_o = {remainder_sign,(~process_remainder[30:0])+31'd1};
-assign quotient_o  = div_signed_i ? ( quotient_sign && (process_quotient!=32'd0)   ? {quotient_sign,negative_quotient_complement_o [30:0]} :process_quotient) :process_quotient ;
-assign remainder_o = div_signed_i ? ( remainder_sign && (process_remainder!=32'd0) ? {remainder_sign,negative_remainder_complement_o[30:0]} :process_remainder)  :process_remainder;
+assign quotient_o  = quotient_reg;
+assign remainder_o = remainder_reg;
 
 endmodule
