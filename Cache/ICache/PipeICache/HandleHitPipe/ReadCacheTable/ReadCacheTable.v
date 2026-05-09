@@ -79,7 +79,7 @@ module ReadCacheTable #(
     //和本级缓存or上一级的握手信号
     input wire   i_now_valid; //当前缓存是否保存一个有效数据要被处理
     output wire  o_now_allowin;  //是否允许缓存存入新数据：条件：当前数据本组合逻辑已经处理完成and下一级流水级允许输入
-    output wire  [PreToDataBusLen-1:0 ]  i_now_data;//当前缓存中保存的数据  
+    input wire  [PreToDataBusLen-1:0 ]  i_now_data;//当前缓存中保存的数据  
 
     //cpu交互接口
     // input wire i_tag_valid;

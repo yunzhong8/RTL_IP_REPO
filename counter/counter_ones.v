@@ -15,7 +15,7 @@ module count_ones #(
     parameter N = 32  // 默认长度为32，可以根据需要修改
 )(
     input [N-1:0] binary_input,  // 长度为 N 的二进制输入
-    output reg [$clog2(N)-1:0] count        // 统计 1 的个数，最大为 N
+    output reg [$clog2(N+1)-1:0] count        // 统计 1 的个数，最大为 N
 );
 
 integer i;

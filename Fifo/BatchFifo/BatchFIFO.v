@@ -72,6 +72,8 @@ module BatchFIFO  #(
 );
 /***************************************parameter define(常量定义)**************************************/
 localparam PtrWidth = $clog2(FIFO_DEPTH);
+localparam WriteCountWidth = $clog2(FIFO_WRITE_MAX_NUM+1);
+localparam ClearCountWidth = $clog2(FIFO_CLEAR_MAX_NUM+1);
 localparam TRUE=1'b1;
 localparam FALSE=1'b0;
 localparam ZeroWord={DATA_WIDTH{1'b0}};
@@ -83,8 +85,8 @@ integer k,l;
 /***************************************output variable define(输出变量定义)**************************************/
 
 /***************************************inner variable define(内部变量定义)**************************************/
-wire [$clog2(FIFO_WRITE_MAX_NUM):0] num_to_write;
-wire [$clog2(FIFO_CLEAR_MAX_NUM):0] num_to_clear;    // 清理个数
+wire [WriteCountWidth-1:0] num_to_write;
+wire [ClearCountWidth-1:0] num_to_clear;    // 清理个数
 
 reg [DATA_WIDTH-1:0] data_fifo_mem[0:FIFO_DEPTH-1];
 reg valid_fifo_mem[0:FIFO_DEPTH-1];
@@ -196,7 +198,6 @@ always @(posedge clk)begin:change_valid
         end
         //写入valid
         for(l=0;l<FIFO_WRITE_MAX_NUM;l=l+1)begin
-       
             if(i_write_enable_vector[l])begin
                 valid_fifo_mem[write_ptrs[l]] <= TRUE;
             end

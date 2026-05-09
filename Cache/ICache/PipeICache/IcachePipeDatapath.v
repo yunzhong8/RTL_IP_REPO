@@ -189,8 +189,8 @@ CacheHitFlushPipeDataPath  #(
     //CPU交互信号
     .i_re      (i_access_cache_req),
     .i_offset  (i_access_addr[3:0])           ,//pc[3:0]
-    .i_index   (i_access_addr[11:4])           ,//pc[11:4]
-    .i_tag     (i_access_addr[31:12])           ,//p_pc[31:12]
+    .i_index   (i_access_addr[CacheIndexMAB:OffsetLen])           ,//pc index
+    .i_tag     (i_access_addr[XLen-1:OffsetLen+CacheIndexLen])           ,//pc tag
     .o_addr_ok (o_accept_req_ready)           ,//输出已经接收地址ok
 
     //CPU数据握手信号

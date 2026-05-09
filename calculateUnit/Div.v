@@ -59,8 +59,8 @@ wire [63:0]expend_unsign_divisor;
 
 /*******************************complete logical function (逻辑功能实现)*******************************/
 //将有符号补码转成原码,负数将数值位[30:0]按位取反+1，同时设置符号位=0,原码的符号位=补码的[31]
-wire [AluOperLen-1:0]negative_divsor_source_code   = {1'b0,~divisor_i[30:0]+1};
-wire [AluOperLen-1:0]negative_dividend_source_code = {1'b0,~dividend_i[30:0]+1} ;
+wire [AluOperLen-1:0]negative_divsor_source_code   = {1'b0,(~divisor_i[30:0])+31'd1};
+wire [AluOperLen-1:0]negative_dividend_source_code = {1'b0,(~dividend_i[30:0])+31'd1} ;
 assign unsign_divisor  = div_signed_i ? (divisor_i[31]  ? {1'b0,negative_divsor_source_code[30:0] }  : divisor_i[31:0]) : divisor_i[31:0];
 assign unsign_dividend = div_signed_i ? (dividend_i[31] ? {1'b0,negative_dividend_source_code[30:0]} : dividend_i     ) : dividend_i;
 //获取除数和被除数符号
@@ -91,7 +91,7 @@ always @(posedge clk)begin
         process_quotient  <= 33'd0;
         process_remainder <= 32'd0;
         finished_o  <= 1'b0;
-    end if (count == 6'd31 && div_en_i) begin//被除数和3左移32的除数比较
+    end else if (count == 6'd31 && div_en_i) begin//被除数和3左移32的除数比较
         if($unsigned(unsign_dividend) < $unsigned(expend_unsign_divisor))begin//被除数 < 左移32的除数
             process_quotient[count] <= 1'b0;//商的第32的权值=0，所以运算过程的商设在为33位，第0位为无效位
             process_remainder       <= unsign_dividend;//被除数值保持不变
@@ -126,8 +126,8 @@ always @(posedge clk)begin
     end
 end
 //将商的绝对值根据符号转为补码形式
-wire [AluOperLen-1:0]negative_quotient_complement_o = {quotient_sign,~process_quotient [30:0]+1};
-wire [AluOperLen-1:0]negative_remainder_complement_o = {remainder_sign,~process_remainder[30:0]+1};
+wire [AluOperLen-1:0]negative_quotient_complement_o = {quotient_sign,(~process_quotient [30:0])+31'd1};
+wire [AluOperLen-1:0]negative_remainder_complement_o = {remainder_sign,(~process_remainder[30:0])+31'd1};
 assign quotient_o  = div_signed_i ? ( quotient_sign && (process_quotient!=32'd0)   ? {quotient_sign,negative_quotient_complement_o [30:0]} :process_quotient) :process_quotient ;
 assign remainder_o = div_signed_i ? ( remainder_sign && (process_remainder!=32'd0) ? {remainder_sign,negative_remainder_complement_o[30:0]} :process_remainder)  :process_remainder;
 

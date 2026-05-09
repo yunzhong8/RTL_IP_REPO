@@ -1,85 +1,80 @@
+
 /*
-*作者：zzq
-*创建时间：2023-03-31
-*email:3486829357@qq.com
-*github:yunzhong8
-*输入：
-*输出：
-*模块功能：
-*
-*/
-/*************\
-\*************/
-
-module Data_Relevant #(parameter  RegsAddrLen=5,
-         parameter  RegsDataLen =32
-)(
-	     input wire [RegsAddrLen+RegsDataLen+1:0] i_ex_to_bus,
-	     input wire [RegsAddrLen+RegsDataLen+1:0] i_mem_to_bus,
-	     input wire [RegsAddrLen+RegsDataLen:0] i_wb_to_bus,
-	     input wire [RegsAddrLen+RegsDataLen+1-1:0] i_regs_rmsg,
+ Data_Relevant #(parameter  RegsAddrLen=5,
+         parameter  RegsDataLen =32,
+         parameter  WriteNum = 4
+)Data_Relevant_Item(
+    i_regs_wmsg_array(),
+    i_regs_rmsg(),
      
-     output wire [RegsDataLen:0]o_rectify_data
+    o_rectify_data()
+);
+  */
+module Data_Relevant #(parameter  RegsAddrLen=5,
+         parameter  RegsDataLen =32,
+         parameter  WriteNum = 4
+)(
+     input wire [(RegsAddrLen+RegsDataLen+2)*WriteNum-1:0] i_regs_wmsg_array,
+     input wire [RegsAddrLen+RegsDataLen+1-1:0] i_regs_rmsg,
+     
+     output wire [RegsDataLen:0] o_rectify_data
     );
+
 /***************************************input variable define(输入变量定义)**************************************/
-//执行阶段寄存器组信息
-         wire                    i_exe_regs_we;//标记该指令是否要操作寄存器堆
-         wire                    i_exe_regs_wdata_ready;//标记写回数据这个阶段是否计算出来来
-         wire [RegsAddrLen-1:0]  i_exe_regs_waddr;
-         wire [RegsDataLen-1:0]  i_exe_regs_wdata;
+    wire [WriteNum-1:0] regs_we;
+    wire [WriteNum-1:0] regs_wdata_ready;
+    wire [RegsAddrLen-1:0] regs_waddr[WriteNum-1:0];
+    wire [RegsDataLen-1:0] regs_wdata[WriteNum-1:0];
 
-    //存储阶段寄存器组信息
-        wire                    i_mem_regs_we;
-	        wire                    i_mem_regs_wdata_ready;
-	        wire[RegsAddrLen-1:0]   i_mem_regs_waddr;
-	        wire[RegsDataLen-1:0]   i_mem_regs_wdata;
+    // 正常寄存器组读出数据和读地址
+    wire [RegsAddrLen-1:0]  i_regs_raddr;
+    wire [RegsDataLen-1:0]  i_regs_rdata;
+    wire                    i_regs_rdata_re;
 
-    //写回阶段寄存器组信息
-        wire                    i_wb_regs_we;
-        wire[RegsAddrLen-1:0]   i_wb_regs_waddr;
-        wire[RegsDataLen-1:0]   i_wb_regs_wdata;
-        
-    
-    //正常寄存器组读出数据和读地址
-         wire [RegsAddrLen-1:0]    i_regs_raddr;
-         wire [RegsDataLen-1:0]    i_regs_rdata;
-         wire                      i_regs_rdata_re;
-         
-         
-/***************************************output variable define(输出变量定义)**************************************/ 
-  wire o_regs_rdata_ready;
-  wire [RegsDataLen-1:0]    o_regs_rdata;
+/***************************************output variable define(输出变量定义)**************************************/
+    wire o_regs_rdata_ready;
+    wire [RegsDataLen-1:0] o_regs_rdata;
+
 /***************************************inner variable define(内部变量定义)**************************************/
-wire regs_exe_relate;
-wire regs_mem_relate;
-wire regs_wb_relate;
+    reg relate_hit;
+    integer j;
 
-localparam WriteEnable=1'b1;
-localparam ZeroAddr={RegsAddrLen{1'b0}};
+    localparam WriteEnable=1'b1;
+    localparam ZeroAddr={RegsAddrLen{1'b0}};
+
 /****************************************input decode(输入解码)***************************************/
-  assign{i_exe_regs_we, i_exe_regs_wdata_ready,i_exe_regs_waddr,i_exe_regs_wdata} = i_ex_to_bus;   
+    genvar i;
+    generate
+        for(i=0;i<WriteNum;i=i+1)begin: regs_decode
+            assign {regs_we[i],regs_wdata_ready[i],regs_waddr[i],regs_wdata[i]} =
+                i_regs_wmsg_array[(i+1)*(RegsAddrLen+RegsDataLen+2)-1:i*(RegsAddrLen+RegsDataLen+2)];
+        end
+    endgenerate
 
-  assign{i_mem_regs_we,i_mem_regs_wdata_ready,i_mem_regs_waddr,i_mem_regs_wdata} = i_mem_to_bus;
-  assign{i_wb_regs_we,i_wb_regs_waddr,i_wb_regs_wdata} = i_wb_to_bus;
-
-  assign{i_regs_rdata_re,i_regs_raddr,i_regs_rdata} = i_regs_rmsg;
+    assign {i_regs_rdata_re,i_regs_raddr,i_regs_rdata} = i_regs_rmsg;
 
 /****************************************output code(输出解码)***************************************/
-   assign o_rectify_data={o_regs_rdata_ready,o_regs_rdata};
+    assign o_rectify_data = {o_regs_rdata_ready,o_regs_rdata};
+
 /*******************************complete logical function (逻辑功能实现)*******************************/
+    reg o_regs_rdata_ready_reg;
+    reg [RegsDataLen-1:0] o_regs_rdata_reg;
 
+    assign o_regs_rdata_ready = o_regs_rdata_ready_reg;
+    assign o_regs_rdata = o_regs_rdata_reg;
 
-assign regs_exe_relate = i_regs_rdata_re && (i_exe_regs_waddr == i_regs_raddr) &&  (i_exe_regs_we == WriteEnable) &&  (i_exe_regs_waddr !=  ZeroAddr)  ;
-assign regs_mem_relate = i_regs_rdata_re &&  (i_mem_regs_waddr == i_regs_raddr) &&  (i_mem_regs_we == WriteEnable) &&  (i_mem_regs_waddr !=  ZeroAddr)  ;
-assign regs_wb_relate  = i_regs_rdata_re &&  (i_wb_regs_waddr == i_regs_raddr) &&  (i_wb_regs_we == WriteEnable) &&  (i_wb_regs_waddr !=  ZeroAddr)  ;
+    always @(*)begin
+        o_regs_rdata_ready_reg = 1'b1;
+        o_regs_rdata_reg = i_regs_rdata;
+        relate_hit = 1'b0;
+        for(j=0;j<WriteNum;j=j+1)begin
+            if((~relate_hit)&&i_regs_rdata_re&&(regs_waddr[j] == i_regs_raddr)&&
+               (regs_we[j] == WriteEnable)&&(regs_waddr[j] != ZeroAddr))begin
+                o_regs_rdata_ready_reg = regs_wdata_ready[j];
+                o_regs_rdata_reg = regs_wdata[j];
+                relate_hit = 1'b1;
+            end
+        end
+    end
 
-
-//这里判断ready是由优先级的，必须先判断ex的是否相关：因为可能出现：ex，mem两个阶段的指令都出现相关请问应该选择哪个？
-assign o_regs_rdata_ready = regs_exe_relate ? i_exe_regs_wdata_ready :
-                            regs_mem_relate ? i_mem_regs_wdata_ready :
-                            regs_wb_relate  ? WriteEnable :1;
-
-assign o_regs_rdata = regs_exe_relate ? i_exe_regs_wdata :
-                      regs_mem_relate ? i_mem_regs_wdata :
-                      regs_wb_relate  ? i_wb_regs_wdata :i_regs_rdata;
 endmodule

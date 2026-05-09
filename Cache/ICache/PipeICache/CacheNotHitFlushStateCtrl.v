@@ -181,7 +181,7 @@ Reg  #(
  ) RegItem(
     .clk  (clk)    ,
     .rst_n  (rst_n)  ,
-    .init_data(0),
+    .init_data({AddrLen{1'b0}}),
     .en  (save_not_hit_addr_en),
     .din   (i_not_hit_addr)   ,
     .dout (not_hit_addr) 
@@ -194,7 +194,7 @@ assign save_miss_return_data_en = cs_eq_refill&i_refill_line_data_valid;
 Reg #(CacheLineDataLen) ReturnDataReg(
     .clk    (clk)    ,
     .rst_n  (rst_n)  ,
-    .init_data(0),
+    .init_data({CacheLineDataLen{1'b0}}),
     .en     (save_miss_return_data_en),
     .din    (i_refill_line_data)   ,
     .dout   (return_data) 

@@ -75,21 +75,54 @@ localparam OffsetLen = $clog2(CacheLineDataLen/8);
 localparam TagLen = XLen-CacheIndexLen-OffsetLen;
 localparam PreToDataBusLen = XLen+XLen+4+2;
 
-wire lookup_allowin;
-wire accept_to_lookup_valid;
-wire [PreToDataBusLen-1:0] accept_to_lookup_data;
-
-AcceptReq #(
-    PreToDataBusLen,
-    PreToDataBusLen
-)AcceptReq_Item(
-    .i_now_valid(i_access_cache_req&(~i_flush)),
-    .o_now_allowin(o_accept_req_ready),
-    .i_now_data({i_access_cache_we,i_uncache,i_store_wstrb,i_store_wdata,i_access_addr}),
-    .i_next_allowin(lookup_allowin),
-    .o_to_next_valid(accept_to_lookup_valid),
-    .o_to_next_data_bus(accept_to_lookup_data)
-);
+	wire lookup_allowin;
+	reg [1:0] accept_num;
+	reg [PreToDataBusLen-1:0] accept_data0;
+	reg [PreToDataBusLen-1:0] accept_data1;
+	wire accept_to_lookup_valid;
+	wire [PreToDataBusLen-1:0] accept_to_lookup_data;
+	wire accept_push;
+	wire accept_pop;
+	
+	always @(posedge clk)begin
+	    if(~rst_n|i_flush)begin
+	        accept_num <= 2'b00;
+	        accept_data0 <= {PreToDataBusLen{1'b0}};
+	        accept_data1 <= {PreToDataBusLen{1'b0}};
+	    end else begin
+	        case({accept_push,accept_pop})
+	            2'b10:begin
+	                if(accept_num==2'b00)begin
+	                    accept_data0 <= {i_access_cache_we,i_uncache,i_store_wstrb,i_store_wdata,i_access_addr};
+	                end else begin
+	                    accept_data1 <= {i_access_cache_we,i_uncache,i_store_wstrb,i_store_wdata,i_access_addr};
+	                end
+	                accept_num <= accept_num+2'b01;
+	            end
+	            2'b01:begin
+	                accept_data0 <= accept_data1;
+	                accept_num <= accept_num-2'b01;
+	            end
+	            2'b11:begin
+	                if(accept_num==2'b01)begin
+	                    accept_data0 <= {i_access_cache_we,i_uncache,i_store_wstrb,i_store_wdata,i_access_addr};
+	                end else begin
+	                    accept_data0 <= accept_data1;
+	                    accept_data1 <= {i_access_cache_we,i_uncache,i_store_wstrb,i_store_wdata,i_access_addr};
+	                end
+	            end
+	            default:begin
+	                accept_num <= accept_num;
+	            end
+	        endcase
+	    end
+	end
+	
+	assign accept_push = i_access_cache_req&o_accept_req_ready&(~i_flush);
+	assign accept_pop = accept_to_lookup_valid&lookup_allowin;
+	assign o_accept_req_ready = (accept_num!=2'b10);
+	assign accept_to_lookup_valid = (accept_num!=2'b00)&(~i_flush);
+	assign accept_to_lookup_data = accept_data0;
 
 ReadDCacheTablePipe #(
     PreToDataBusLen,

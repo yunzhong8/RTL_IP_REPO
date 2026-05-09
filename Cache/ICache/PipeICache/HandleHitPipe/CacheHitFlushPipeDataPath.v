@@ -140,32 +140,60 @@ module CacheHitFlushPipeDataPath  #(
 
 
 /***************************************inner variable define(内部变量定义)**************************************/
-//accept req
-wire accept_req_allowin;
-
-wire accept_req_to_next_valid;
-wire [XLen-1:0]accetp_req_to_next_data;
-wire look_up_allowin;
+	//accept req
+	reg [1:0]accept_req_num;
+	reg [XLen-1:0]accept_req_data0;
+	reg [XLen-1:0]accept_req_data1;
+	wire accept_req_to_next_valid;
+	wire [XLen-1:0]accetp_req_to_next_data;
+	wire look_up_allowin;
+	wire accept_req_push;
+	wire accept_req_pop;
 /****************************************input decode(输入解码)***************************************/
 
 
 /****************************************output code(输出解码)***************************************/
 
-/*******************************complete logical function (逻辑功能实现)*******************************/
-AcceptReq #(
-XLen,XLen
-)AcceptReq_Item(
-
-    //和本级缓存的握手信号
-    .i_now_valid   (i_re), //当前缓存是否保存一个有效数据要被处理
-    .i_now_data    ({i_tag,i_index,i_offset}),//当前缓存中保存的数据  
-    .o_now_allowin (o_addr_ok),  //是否允许缓存存入新数据：条件：当前数据本组合逻辑已经处理完成and下一级流水级允许输入
-
-    //和下一级流水级握手信号
-    .i_next_allowin     (look_up_allowin),//下一级是否允许输入
-    .o_to_next_valid    (accept_req_to_next_valid),//是否要传给下一级一个有效数据
-    .o_to_next_data_bus (accetp_req_to_next_data) //传给下一级的数据
-);
+	/*******************************complete logical function (逻辑功能实现)*******************************/
+	always @(posedge clk)begin
+	    if(~rst_n|i_flush)begin
+	        accept_req_num <= 2'b00;
+	        accept_req_data0 <= {XLen{1'b0}};
+	        accept_req_data1 <= {XLen{1'b0}};
+	    end else begin
+	        case({accept_req_push,accept_req_pop})
+	            2'b10:begin
+	                if(accept_req_num==2'b00)begin
+	                    accept_req_data0 <= {i_tag,i_index,i_offset};
+	                end else begin
+	                    accept_req_data1 <= {i_tag,i_index,i_offset};
+	                end
+	                accept_req_num <= accept_req_num+2'b01;
+	            end
+	            2'b01:begin
+	                accept_req_data0 <= accept_req_data1;
+	                accept_req_num <= accept_req_num-2'b01;
+	            end
+	            2'b11:begin
+	                if(accept_req_num==2'b01)begin
+	                    accept_req_data0 <= {i_tag,i_index,i_offset};
+	                end else begin
+	                    accept_req_data0 <= accept_req_data1;
+	                    accept_req_data1 <= {i_tag,i_index,i_offset};
+	                end
+	            end
+	            default:begin
+	                accept_req_num <= accept_req_num;
+	            end
+	        endcase
+	    end
+	end
+	
+	assign accept_req_push = i_re&o_addr_ok;
+	assign accept_req_pop = accept_req_to_next_valid&look_up_allowin;
+	assign o_addr_ok = (accept_req_num!=2'b10);
+	assign accept_req_to_next_valid = (accept_req_num!=2'b00);
+	assign accetp_req_to_next_data = accept_req_data0;
 
 
 ReadCacheTablePipe  #(

@@ -96,6 +96,8 @@ wire need_mmio;
 wire ready_go;
 wire lookup_finish;
 wire ret_can_accept;
+wire can_lookup;
+wire cache_write_fire;
 
 wire [CacheLineDataLen-1:0] hit_line_data;
 wire [XLen-1:0] hit_word_data;
@@ -107,6 +109,13 @@ reg return_valid;
 reg return_is_store;
 reg [XLen-1:0] return_data;
 reg [WayIdLen-1:0] replace_way;
+reg cache_write_valid;
+reg [WayIdLen-1:0] cache_write_way;
+reg [CacheIndexLen-1:0] cache_write_addr;
+reg [CacheTagLen-1:0] cache_write_tag;
+reg [CacheLineDataLen-1:0] cache_write_data;
+reg cache_write_line_valid;
+reg cache_write_dirty;
 
 genvar i;
 generate
@@ -123,13 +132,14 @@ assign req_word_offset = req_addr[CacheOffsetLen-1:2];
 assign req_block_base_addr = {req_addr[XLen-1:CacheOffsetLen],{CacheOffsetLen{1'b0}}};
 
 assign ret_can_accept = ~return_valid;
+assign can_lookup = ~cache_write_valid;
 
-assign o_cache_re = i_now_valid&(~req_uncache);
+assign o_cache_re = i_now_valid&(~req_uncache)&can_lookup;
 assign o_cache_raddr = req_index;
 
 assign cache_hit = (i_cache_rvalids[0]&(cache_rtags[0]==req_tag))|
                    (i_cache_rvalids[1]&(cache_rtags[1]==req_tag));
-assign hit_way = (i_cache_rvalids[1]&(cache_rtags[1]==req_tag)) ? {{(WayIdLen-1){1'b0}},1'b1} : {WayIdLen{1'b0}};
+	assign hit_way = (i_cache_rvalids[1]&(cache_rtags[1]==req_tag)) ? 1'b1 : {WayIdLen{1'b0}};
 assign miss_req_fire = need_miss&i_not_hit_ready;
 assign victim_way = miss_req_fire ? rand_way : replace_way;
 
@@ -139,16 +149,16 @@ Rand #(
     .clk(clk),
     .rst_n(rst_n),
     .rand_o(rand_way)
-);
+	);
 
-assign hit_load = i_now_valid&(~req_uncache)&cache_hit&(~req_we);
-assign hit_store = i_now_valid&(~req_uncache)&cache_hit&req_we;
-assign need_miss = i_now_valid&(~req_uncache)&(~cache_hit);
-assign need_mmio = i_now_valid&req_uncache;
+assign hit_load = i_now_valid&can_lookup&(~req_uncache)&cache_hit&(~req_we);
+assign hit_store = i_now_valid&can_lookup&(~req_uncache)&cache_hit&req_we;
+assign need_miss = i_now_valid&can_lookup&(~req_uncache)&(~cache_hit);
+assign need_mmio = i_now_valid&can_lookup&req_uncache;
 
 assign ready_go = hit_load|hit_store|i_handled_miss|i_mmio_finish;
 assign lookup_finish = i_now_valid&ready_go&ret_can_accept;
-assign o_now_allowin = (~i_now_valid)|lookup_finish;
+assign o_now_allowin = can_lookup&((~i_now_valid)|lookup_finish);
 
 assign hit_line_data = cache_rdatas[hit_way];
 assign hit_word_data = hit_line_data[(req_word_offset+1)*XLen-1-:XLen];
@@ -182,13 +192,15 @@ endfunction
 assign store_hit_line_data = merge_line_word(hit_line_data,req_word_offset,req_wdata,req_wstrb);
 assign refill_store_line_data = merge_line_word(i_miss_return_data,req_word_offset,req_wdata,req_wstrb);
 
-assign o_cache_we = (lookup_finish&hit_store)|(lookup_finish&i_handled_miss);
-assign o_cache_wway = hit_store ? hit_way : victim_way;
-assign o_cache_waddr = req_index;
-assign o_cache_wtag = req_tag;
-assign o_cache_wdata = hit_store ? store_hit_line_data : (req_we ? refill_store_line_data : i_miss_return_data);
-assign o_cache_wvalid = 1'b1;
-assign o_cache_wdirty = hit_store ? 1'b1 : req_we;
+assign cache_write_fire = lookup_finish&(hit_store|i_handled_miss);
+
+assign o_cache_we = cache_write_valid;
+assign o_cache_wway = cache_write_way;
+assign o_cache_waddr = cache_write_addr;
+assign o_cache_wtag = cache_write_tag;
+assign o_cache_wdata = cache_write_data;
+assign o_cache_wvalid = cache_write_line_valid;
+assign o_cache_wdirty = cache_write_dirty;
 
 always @(posedge clk)begin
     if(~rst_n|i_flush)begin
@@ -196,7 +208,23 @@ always @(posedge clk)begin
         return_is_store <= 1'b0;
         return_data <= {XLen{1'b0}};
         replace_way <= {WayIdLen{1'b0}};
+        cache_write_valid <= 1'b0;
+        cache_write_way <= {WayIdLen{1'b0}};
+        cache_write_addr <= {CacheIndexLen{1'b0}};
+        cache_write_tag <= {CacheTagLen{1'b0}};
+        cache_write_data <= {CacheLineDataLen{1'b0}};
+        cache_write_line_valid <= 1'b0;
+        cache_write_dirty <= 1'b0;
     end else begin
+        cache_write_valid <= cache_write_fire;
+        if(cache_write_fire)begin
+            cache_write_way <= hit_store ? hit_way : victim_way;
+            cache_write_addr <= req_index;
+            cache_write_tag <= req_tag;
+            cache_write_data <= hit_store ? store_hit_line_data : (req_we ? refill_store_line_data : i_miss_return_data);
+            cache_write_line_valid <= 1'b1;
+            cache_write_dirty <= hit_store ? 1'b1 : req_we;
+        end
         if(return_valid&i_next_allowin)begin
             return_valid <= 1'b0;
         end

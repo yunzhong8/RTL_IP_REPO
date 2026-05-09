@@ -117,10 +117,14 @@ input wire  [CacheLineDataLen-1:0]             i_wdata    ;//发生部分写，�
   
   
 //tagv只有在全写模式才会进行写
-dram #(TagLen,CacheLineDepth)TagBankItem(
+dram #(
+    TagLen,
+    CacheLineDepth
+)TagBankItem(
     //时序
     .clk ( clk)    ,
     .rst_n (rst_n)  ,
+    .i_init_data({TagLen{1'b0}}),
 
     //写端口
     .i_we(i_we),
@@ -136,10 +140,14 @@ dram #(TagLen,CacheLineDepth)TagBankItem(
   
     
 //数据域    
- dram #(CacheLineDataLen,CacheLineDepth)DataBankItem(
+ dram #(
+    CacheLineDataLen,
+    CacheLineDepth
+ )DataBankItem(
     //时序
     .clk ( clk)    ,
     .rst_n (rst_n)  ,
+    .i_init_data({CacheLineDataLen{1'b0}}),
 
     //写端口
     .i_we(i_we),

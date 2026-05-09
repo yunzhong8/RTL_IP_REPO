@@ -61,7 +61,7 @@ end
 always @(posedge clk)begin
     if( ~rst_n)begin
         rdata_reg <= ZeroWord;
-    end if(wr_conflict)begin
+    end else if(wr_conflict)begin
         rdata_reg <= i_wdata;
     end else if(i_re)begin
         rdata_reg <= ram[i_raddr];

@@ -30,9 +30,11 @@ dram #(,)dramItem(
 );
 */
 module dram  #(
-    parameter DataElemLen=128,
-    parameter DataDepth=128
- )(
+	    parameter DataElemLen=128,
+	    parameter DataDepth=128,
+	    parameter WriteForward=1,
+	    parameter ResetRam=1
+	 )(
     input  wire  clk      ,
     input  wire  rst_n    ,
     input  wire  [DataElemLen-1:0]i_init_data,
@@ -64,22 +66,32 @@ integer i;
 
 /*******************************complete logical function (逻辑功能实现)*******************************/
 
-always @(posedge clk)begin
-    if(~rst_n)begin
-        for( i=0;i<DataDepth;i=i+1)begin
-             ram[i] = i_init_data;
+generate
+    if(ResetRam)begin:ResetRamGenerate
+        always @(posedge clk)begin
+            if(~rst_n)begin
+                for( i=0;i<DataDepth;i=i+1)begin
+                    ram[i] <= i_init_data;
+                end
+            end else begin
+                if(i_we)begin
+                    ram[i_waddr] <= i_wdata;
+                end 
+            end
         end
-    end else begin
-        if(i_we)begin
-            ram[i_waddr] <= i_wdata;
-        end 
+    end else begin:NoResetRamGenerate
+        always @(posedge clk)begin
+            if(i_we)begin
+                ram[i_waddr] <= i_wdata;
+            end 
+        end
     end
-end
+endgenerate
 
-assign o_rdata = ~rst_n?ZeroWord:(
-                            i_re ?(
-                                    i_we&(i_raddr==i_waddr) ? i_wdata:ram[i_raddr]
-                                   ):ZeroWord
-                        );
+	assign o_rdata = ~rst_n?ZeroWord:(
+	                            i_re ?(
+	                                    (WriteForward&&i_we&&(i_raddr==i_waddr)) ? i_wdata:ram[i_raddr]
+	                                   ):ZeroWord
+	                        );
     
 endmodule

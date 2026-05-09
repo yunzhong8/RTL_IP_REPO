@@ -57,13 +57,19 @@ module wallace_mul_pipeline2(
     input  wire [63:0]  s03 ,
     input  wire [63:0]  c03 ,
     output wire [63:0]  s10 ,
-    output wire [63:0]  c10 ,
+    output wire [62:0]  c10 ,
     output wire [63:0]  s11 ,
-    output wire [63:0]  c11 
+    output wire [62:0]  c11 
 );
 
-    csa4 u_c10 (.x1(s00), .x2(c00 << 1 ), .x3(s01), .x4(c01 << 1 ), .sum(s10), .carray(c10));
-    csa4 u_c11 (.x1(s02), .x2(c02 << 1 ), .x3(s03), .x4(c03 << 1 ), .sum(s11), .carray(c11));
+    wire [63:0] c10_full;
+    wire [63:0] c11_full;
+
+    csa4 u_c10 (.x1(s00), .x2(c00 << 1 ), .x3(s01), .x4(c01 << 1 ), .sum(s10), .carray(c10_full));
+    csa4 u_c11 (.x1(s02), .x2(c02 << 1 ), .x3(s03), .x4(c03 << 1 ), .sum(s11), .carray(c11_full));
+
+    assign c10 = c10_full[62:0];
+    assign c11 = c11_full[62:0];
 
 endmodule
 

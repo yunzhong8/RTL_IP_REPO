@@ -41,10 +41,12 @@ wire [TagLen+2-1:0] tag_info_rdata;
 assign tag_info_wdata = {i_wdirty,i_wvalid,i_wtag};
 assign {o_dirty,o_valid,o_rtag} = tag_info_rdata;
 
-dram #(
-    TagLen+2,
-    CacheLineDepth
-)TagInfoBankItem(
+		dram #(
+		    TagLen+2,
+		    CacheLineDepth,
+		    0,
+		    0
+		)TagInfoBankItem(
     .clk(clk),
     .rst_n(rst_n),
     .i_init_data({(TagLen+2){1'b0}}),
@@ -56,10 +58,12 @@ dram #(
     .o_rdata(tag_info_rdata)
 );
 
-dram #(
-    CacheLineDataLen,
-    CacheLineDepth
-)DataBankItem(
+		dram #(
+		    CacheLineDataLen,
+		    CacheLineDepth,
+		    0,
+		    0
+		)DataBankItem(
     .clk(clk),
     .rst_n(rst_n),
     .i_init_data({CacheLineDataLen{1'b0}}),
