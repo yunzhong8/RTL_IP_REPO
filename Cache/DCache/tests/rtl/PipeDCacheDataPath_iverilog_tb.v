@@ -133,6 +133,28 @@ module PipeDCacheDataPath_iverilog_tb;
         end
     endtask
 
+    task wait_ar_delay;
+        input [31:0] addr;
+        input integer delay_cycle;
+        begin
+            wait_count = 0;
+            while((!o_mem_re) && wait_count < 16)begin
+                wait_clk();
+                wait_count = wait_count+1;
+            end
+            check(o_mem_re, "expected delayed dram read req");
+            check(o_mem_raddr == addr, "unexpected delayed read addr");
+            repeat(delay_cycle)begin
+                check(o_mem_re, "read req should hold during backpressure");
+                wait_clk();
+            end
+            i_mem_raddr_ready = 1'b1;
+            wait_clk();
+            i_mem_raddr_ready = 1'b0;
+            wait_clk();
+        end
+    endtask
+
     task send_r;
         input [31:0] data;
         begin
@@ -143,6 +165,18 @@ module PipeDCacheDataPath_iverilog_tb;
             i_mem_rdata_valid = 1'b0;
             i_mem_rdata  = 32'd0;
             wait_clk();
+        end
+    endtask
+
+    task send_r_delay;
+        input [31:0] data;
+        input integer delay_cycle;
+        begin
+            repeat(delay_cycle)begin
+                check(o_mem_rdata_ready, "rdata ready should hold while data is delayed");
+                wait_clk();
+            end
+            send_r(data);
         end
     endtask
 
@@ -202,6 +236,33 @@ module PipeDCacheDataPath_iverilog_tb;
         end
     endtask
 
+    task accept_w_delay;
+        input [31:0] addr;
+        input [31:0] data;
+        input [3:0] wstrb;
+        input integer delay_cycle;
+        begin
+            wait_count = 0;
+            while((!o_mem_wdata_valid) && wait_count < 16)begin
+                wait_clk();
+                wait_count = wait_count+1;
+            end
+            check(o_mem_wdata_valid, "expected delayed write valid");
+            check(o_mem_we, "expected delayed write enable");
+            check(o_mem_waddr == addr, "unexpected delayed write addr");
+            check(o_mem_wdata == data, "unexpected delayed write data");
+            check(o_mem_wstrb == wstrb, "unexpected delayed write strb");
+            repeat(delay_cycle)begin
+                check(o_mem_wdata_valid, "write valid should hold during backpressure");
+                wait_clk();
+            end
+            i_mem_wdata_ready = 1'b1;
+            wait_clk();
+            i_mem_wdata_ready = 1'b0;
+            wait_clk();
+        end
+    endtask
+
     task send_b;
         begin
             check(o_mem_bready, "expected b ready");
@@ -229,11 +290,11 @@ module PipeDCacheDataPath_iverilog_tb;
 
         $display("case refill load");
         send_req(1'b0,1'b0,32'h0000_1000,32'd0,4'd0);
-        wait_ar(32'h0000_1000);
+        wait_ar_delay(32'h0000_1000,2);
         wait_ar(32'h0000_1004);
         wait_ar(32'h0000_1008);
         wait_ar(32'h0000_100c);
-        send_r(32'h1111_1111);
+        send_r_delay(32'h1111_1111,2);
         send_r(32'h2222_2222);
         send_r(32'h3333_3333);
         send_r(32'h4444_4444);
@@ -265,6 +326,21 @@ module PipeDCacheDataPath_iverilog_tb;
         wait_clk();
         accept_load_return(32'haaaa_bbbb);
 
+        $display("case masked store hit then load");
+        send_req(1'b1,1'b0,32'h0000_1008,32'h00cc_0000,4'b0100);
+        wait_clk();
+        accept_store_return();
+
+        send_req(1'b0,1'b0,32'h0000_1008,32'd0,4'd0);
+        wait_clk();
+        accept_load_return(32'h33cc_3333);
+
+        $display("case flush during idle");
+        i_flush = 1'b1;
+        wait_clk();
+        i_flush = 1'b0;
+        wait_clk();
+
         $display("case mmio read");
         send_req(1'b0,1'b1,32'hbfd0_03f8,32'd0,4'd0);
         wait_ar(32'hbfd0_03f8);
@@ -272,8 +348,8 @@ module PipeDCacheDataPath_iverilog_tb;
         accept_load_return(32'hdead_beef);
 
         $display("case mmio write");
-        send_req(1'b1,1'b1,32'hbfd0_03fc,32'h1234_5678,4'b1111);
-        accept_w(32'hbfd0_03fc,32'h1234_5678,4'b1111);
+        send_req(1'b1,1'b1,32'hbfd0_03fc,32'h0000_00a5,4'b0001);
+        accept_w_delay(32'hbfd0_03fc,32'h0000_00a5,4'b0001,2);
         send_b();
         accept_store_return();
 

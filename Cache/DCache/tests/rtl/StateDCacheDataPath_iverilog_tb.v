@@ -144,6 +144,30 @@ module StateDCacheDataPath_iverilog_tb;
         end
     endtask
 
+    task accept_ar_delay;
+        input [31:0] addr;
+        input [7:0] len;
+        input integer delay_cycle;
+        begin
+            wait_count = 0;
+            while((!o_axi_ar_valid) && wait_count < 16)begin
+                wait_clk();
+                wait_count = wait_count+1;
+            end
+            check(o_axi_ar_valid, "expected delayed ar valid");
+            check(o_axi_ar_addr == addr, "unexpected delayed ar addr");
+            check(o_axi_ar_len == len, "unexpected delayed ar len");
+            repeat(delay_cycle)begin
+                check(o_axi_ar_valid, "ar valid should hold during backpressure");
+                wait_clk();
+            end
+            i_axi_ar_ready = 1'b1;
+            wait_clk();
+            i_axi_ar_ready = 1'b0;
+            wait_clk();
+        end
+    endtask
+
     task send_r;
         input [31:0] data;
         input last;
@@ -156,6 +180,19 @@ module StateDCacheDataPath_iverilog_tb;
             i_axi_r_valid = 1'b0;
             i_axi_r_last  = 1'b0;
             i_axi_r_data  = 32'd0;
+        end
+    endtask
+
+    task send_r_delay;
+        input [31:0] data;
+        input last;
+        input integer delay_cycle;
+        begin
+            repeat(delay_cycle)begin
+                check(o_axi_r_ready, "r ready should hold while data is delayed");
+                wait_clk();
+            end
+            send_r(data,last);
         end
     endtask
 
@@ -206,6 +243,39 @@ module StateDCacheDataPath_iverilog_tb;
         end
     endtask
 
+    task accept_w_block_delay;
+        input [31:0] data0;
+        input [31:0] data1;
+        input [31:0] data2;
+        input [31:0] data3;
+        input integer delay_cycle;
+        begin
+            w_count = 0;
+            while(w_count < 4)begin
+                wait_count = 0;
+                while((!o_axi_w_valid) && wait_count < 16)begin
+                    wait_clk();
+                    wait_count = wait_count+1;
+                end
+                check(o_axi_w_valid, "expected delayed w valid");
+                if(w_count == 0) check(o_axi_w_data == data0, "unexpected delayed w beat0");
+                if(w_count == 1) check(o_axi_w_data == data1, "unexpected delayed w beat1");
+                if(w_count == 2) check(o_axi_w_data == data2, "unexpected delayed w beat2");
+                if(w_count == 3) check(o_axi_w_data == data3, "unexpected delayed w beat3");
+                check(o_axi_w_last == (w_count==3), "unexpected delayed w last");
+                repeat(delay_cycle)begin
+                    check(o_axi_w_valid, "w valid should hold during backpressure");
+                    wait_clk();
+                end
+                i_axi_w_ready = 1'b1;
+                wait_clk();
+                i_axi_w_ready = 1'b0;
+                wait_clk();
+                w_count = w_count+1;
+            end
+        end
+    endtask
+
     task send_b;
         begin
             check(o_axi_b_ready, "expected b ready");
@@ -250,8 +320,8 @@ module StateDCacheDataPath_iverilog_tb;
         wait_clk();
 
         send_req(1'b0,1'b0,32'h0000_1004,32'd0,4'd0);
-        accept_ar(32'h0000_1000,8'd3);
-        send_r(32'h1111_1111,1'b0);
+        accept_ar_delay(32'h0000_1000,8'd3,2);
+        send_r_delay(32'h1111_1111,1'b0,2);
         send_r(32'h2222_2222,1'b0);
         send_r(32'h3333_3333,1'b0);
         send_r(32'h4444_4444,1'b1);
@@ -266,9 +336,17 @@ module StateDCacheDataPath_iverilog_tb;
         wait_clk();
         accept_load_return(32'haaaa_bbbb);
 
+        send_req(1'b1,1'b0,32'h0000_1008,32'h00cc_0000,4'b0100);
+        wait_clk();
+        accept_store_return();
+
+        send_req(1'b0,1'b0,32'h0000_1008,32'd0,4'd0);
+        wait_clk();
+        accept_load_return(32'h33cc_3333);
+
         send_req(1'b0,1'b0,32'h0000_2000,32'd0,4'd0);
         accept_aw(32'h0000_1000,8'd3);
-        accept_w_block(32'h1111_1111,32'haaaa_bbbb,32'h3333_3333,32'h4444_4444);
+        accept_w_block_delay(32'h1111_1111,32'haaaa_bbbb,32'h33cc_3333,32'h4444_4444,1);
         send_b();
         accept_ar(32'h0000_2000,8'd3);
         send_r(32'h5555_5555,1'b0);
@@ -284,7 +362,7 @@ module StateDCacheDataPath_iverilog_tb;
         wait_clk();
         accept_load_return(32'hdead_beef);
 
-        send_req(1'b1,1'b1,32'hbfd0_03fc,32'h1234_5678,4'b1111);
+        send_req(1'b1,1'b1,32'hbfd0_03fc,32'h0000_00a5,4'b0001);
         accept_aw(32'hbfd0_03fc,8'd0);
         wait_count = 0;
         while((!o_axi_w_valid) && wait_count < 16)begin
@@ -292,7 +370,7 @@ module StateDCacheDataPath_iverilog_tb;
             wait_count = wait_count+1;
         end
         check(o_axi_w_valid, "expected mmio w valid");
-        check(o_axi_w_data == 32'h1234_5678, "unexpected mmio w data");
+        check(o_axi_w_data == 32'h0000_00a5, "unexpected mmio w data");
         check(o_axi_w_last, "mmio w should be last");
         i_axi_w_ready = 1'b1;
         wait_clk();

@@ -2,7 +2,12 @@
 set -euo pipefail
 
 test_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-unit_dir="$(git -C "$test_dir" rev-parse --show-toplevel)"
+repo_dir="$(git -C "$test_dir" rev-parse --show-toplevel)"
+if [ -d "$repo_dir/unit/Cache" ]; then
+    unit_dir="$repo_dir/unit"
+else
+    unit_dir="$repo_dir"
+fi
 build_dir="$unit_dir/build/tests/pipe_dcache_compile_iverilog"
 
 mkdir -p "$build_dir"
