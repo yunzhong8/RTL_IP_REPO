@@ -17,6 +17,7 @@ module Double_Data_Relevant#(parameter  RegsAddrLen=5,
 )(
 input wire [RegsAddrLen+RegsDataLen+1:0] i_ex_to_bus,
 input wire [RegsAddrLen+RegsDataLen+1:0] i_mem_to_bus,
+input wire [RegsAddrLen+RegsDataLen:0] i_wb_to_bus,
 input wire [(RegsDataLen+1)*2-1:0]   i_regs_rdatas,
 input wire [RegsAddrLen*2+2-1:0] i_regs_raddrs,
 
@@ -46,6 +47,7 @@ assign o_rectify_data={o_reg1_rectify_data,o_reg2_rectify_data};
 Data_Relevant #( RegsAddrLen,RegsDataLen)Data_Relevant_item1(
     .i_ex_to_bus(i_ex_to_bus),
     .i_mem_to_bus(i_mem_to_bus),
+    .i_wb_to_bus(i_wb_to_bus),
     .i_regs_rmsg({i_reg1_re,i_reg1_read_addr,i_reg1_read_data}),
     .o_rectify_data(o_reg1_rectify_data)
 );
@@ -54,6 +56,7 @@ Data_Relevant #( RegsAddrLen,RegsDataLen)Data_Relevant_item1(
 Data_Relevant #( RegsAddrLen,RegsDataLen)Data_Relevant_item2(
     .i_ex_to_bus(i_ex_to_bus),
     .i_mem_to_bus(i_mem_to_bus),
+    .i_wb_to_bus(i_wb_to_bus),
     .i_regs_rmsg({i_reg2_re,i_reg2_read_addr,i_reg2_read_data}),
     .o_rectify_data(o_reg2_rectify_data)
 );

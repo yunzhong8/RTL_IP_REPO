@@ -14,9 +14,10 @@
 module Data_Relevant #(parameter  RegsAddrLen=5,
          parameter  RegsDataLen =32
 )(
-     input wire [RegsAddrLen+RegsDataLen+1:0] i_ex_to_bus,
-     input wire [RegsAddrLen+RegsDataLen+1:0] i_mem_to_bus,
-     input wire [RegsAddrLen+RegsDataLen+1-1:0] i_regs_rmsg,
+	     input wire [RegsAddrLen+RegsDataLen+1:0] i_ex_to_bus,
+	     input wire [RegsAddrLen+RegsDataLen+1:0] i_mem_to_bus,
+	     input wire [RegsAddrLen+RegsDataLen:0] i_wb_to_bus,
+	     input wire [RegsAddrLen+RegsDataLen+1-1:0] i_regs_rmsg,
      
      output wire [RegsDataLen:0]o_rectify_data
     );
@@ -29,9 +30,14 @@ module Data_Relevant #(parameter  RegsAddrLen=5,
 
     //存储阶段寄存器组信息
         wire                    i_mem_regs_we;
-        wire                    i_mem_regs_wdata_ready;
-        wire[RegsAddrLen-1:0]   i_mem_regs_waddr;
-        wire[RegsDataLen-1:0]   i_mem_regs_wdata;
+	        wire                    i_mem_regs_wdata_ready;
+	        wire[RegsAddrLen-1:0]   i_mem_regs_waddr;
+	        wire[RegsDataLen-1:0]   i_mem_regs_wdata;
+
+    //写回阶段寄存器组信息
+        wire                    i_wb_regs_we;
+        wire[RegsAddrLen-1:0]   i_wb_regs_waddr;
+        wire[RegsDataLen-1:0]   i_wb_regs_wdata;
         
     
     //正常寄存器组读出数据和读地址
@@ -46,6 +52,7 @@ module Data_Relevant #(parameter  RegsAddrLen=5,
 /***************************************inner variable define(内部变量定义)**************************************/
 wire regs_exe_relate;
 wire regs_mem_relate;
+wire regs_wb_relate;
 
 localparam WriteEnable=1'b1;
 localparam ZeroAddr={RegsAddrLen{1'b0}};
@@ -53,6 +60,7 @@ localparam ZeroAddr={RegsAddrLen{1'b0}};
   assign{i_exe_regs_we, i_exe_regs_wdata_ready,i_exe_regs_waddr,i_exe_regs_wdata} = i_ex_to_bus;   
 
   assign{i_mem_regs_we,i_mem_regs_wdata_ready,i_mem_regs_waddr,i_mem_regs_wdata} = i_mem_to_bus;
+  assign{i_wb_regs_we,i_wb_regs_waddr,i_wb_regs_wdata} = i_wb_to_bus;
 
   assign{i_regs_rdata_re,i_regs_raddr,i_regs_rdata} = i_regs_rmsg;
 
@@ -63,12 +71,15 @@ localparam ZeroAddr={RegsAddrLen{1'b0}};
 
 assign regs_exe_relate = i_regs_rdata_re && (i_exe_regs_waddr == i_regs_raddr) &&  (i_exe_regs_we == WriteEnable) &&  (i_exe_regs_waddr !=  ZeroAddr)  ;
 assign regs_mem_relate = i_regs_rdata_re &&  (i_mem_regs_waddr == i_regs_raddr) &&  (i_mem_regs_we == WriteEnable) &&  (i_mem_regs_waddr !=  ZeroAddr)  ;
+assign regs_wb_relate  = i_regs_rdata_re &&  (i_wb_regs_waddr == i_regs_raddr) &&  (i_wb_regs_we == WriteEnable) &&  (i_wb_regs_waddr !=  ZeroAddr)  ;
 
 
 //这里判断ready是由优先级的，必须先判断ex的是否相关：因为可能出现：ex，mem两个阶段的指令都出现相关请问应该选择哪个？
 assign o_regs_rdata_ready = regs_exe_relate ? i_exe_regs_wdata_ready :
-                            regs_mem_relate ? i_mem_regs_wdata_ready :1;
+                            regs_mem_relate ? i_mem_regs_wdata_ready :
+                            regs_wb_relate  ? WriteEnable :1;
 
 assign o_regs_rdata = regs_exe_relate ? i_exe_regs_wdata :
-                      regs_mem_relate ? i_mem_regs_wdata :i_regs_rdata;
+                      regs_mem_relate ? i_mem_regs_wdata :
+                      regs_wb_relate  ? i_wb_regs_wdata :i_regs_rdata;
 endmodule
