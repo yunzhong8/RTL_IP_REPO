@@ -45,7 +45,7 @@ assign {o_dirty,o_valid,o_rtag} = tag_info_rdata;
 		    TagLen+2,
 		    CacheLineDepth,
 		    0,
-		    0
+		    1
 		)TagInfoBankItem(
     .clk(clk),
     .rst_n(rst_n),

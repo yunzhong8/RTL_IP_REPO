@@ -6,6 +6,7 @@ module DCacheMemorySwitchDataDram_iverilog_tb;
 
     reg clk;
     reg rst_n;
+    reg i_flush;
 
     reg                         i_miss_req;
     reg                         i_miss_writeback_en;
@@ -47,6 +48,7 @@ module DCacheMemorySwitchDataDram_iverilog_tb;
     )dut(
         .clk(clk),
         .rst_n(rst_n),
+        .i_flush(i_flush),
         .i_miss_req(i_miss_req),
         .i_miss_writeback_en(i_miss_writeback_en),
         .i_miss_raddr(i_miss_raddr),
@@ -123,6 +125,7 @@ module DCacheMemorySwitchDataDram_iverilog_tb;
             i_mem_raddr_ready = 1'b0;
             i_mem_rdata_valid = 1'b0;
             i_mem_rdata = 32'd0;
+            i_flush = 1'b0;
         end
     endtask
 

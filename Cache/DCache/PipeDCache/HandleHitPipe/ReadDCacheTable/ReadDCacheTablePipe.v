@@ -13,21 +13,25 @@ module ReadDCacheTablePipe #(
     parameter CacheLineDataLen=128,
     parameter CacheTagLen=20,
     parameter CacheIndexLen=8,
-    parameter CacheOffsetLen=4
+    parameter CacheOffsetLen=4,
+    parameter RollbackTagLen=5
 )(
     input  wire clk,
     input  wire rst_n,
     input  wire i_flush,
+    input  wire [RollbackTagLen-1:0] i_flush_rollback_tag,
 
     //和上一级握手
     input  wire i_pre_to_valid,
     input  wire [PreToDataBusLen-1:0] i_pre_to_data_bus,
     output wire o_now_allowin,
+    output wire o_flush_downstream,
 
     //CPU返回通道
     input  wire i_next_to_allowin,
     output wire o_load_data_valid,
     output wire [XLen-1:0] o_load_data,
+    output wire [RollbackTagLen-1:0] o_load_data_rollback_tag,
     output wire o_store_finish_valid,
 
     //cache table读接口
@@ -50,6 +54,7 @@ module ReadDCacheTablePipe #(
     //miss处理接口
     input  wire i_not_hit_ready,
     output wire o_not_hit_req,
+    output wire o_not_hit_we,
     output wire o_not_hit_writeback_en,
     output wire [XLen-1:0] o_not_hit_refill_addr,
     output wire [XLen-1:0] o_not_hit_writeback_addr,
@@ -71,40 +76,36 @@ module ReadDCacheTablePipe #(
 wire req_valid;
 wire [PreToDataBusLen-1:0] req_data;
 wire lookup_allowin;
-reg lookup_valid;
-reg [PreToDataBusLen-1:0] lookup_data;
-reg [CacheTagLen*CacheWayNum-1:0] lookup_cache_rtags;
-reg [CacheWayNum-1:0] lookup_cache_rvalids;
-reg [CacheLineDataLen*CacheWayNum-1:0] lookup_cache_rdatas;
-reg [CacheWayNum-1:0] lookup_cache_rdirtys;
 wire req_we;
 wire req_uncache;
+wire req_flushable;
+wire [RollbackTagLen-1:0] req_rollback_tag;
 wire [3:0] req_wstrb;
 wire [XLen-1:0] req_wdata;
 wire [XLen-1:0] req_addr;
+wire req_killed_by_flush;
 
-assign {req_we,req_uncache,req_wstrb,req_wdata,req_addr} = req_data;
-assign o_cache_re = req_valid&(~req_uncache)&(~i_flush);
-assign o_cache_raddr = req_addr[CacheOffsetLen+CacheIndexLen-1:CacheOffsetLen];
-assign o_now_allowin = (!lookup_valid)||lookup_allowin;
+assign {req_flushable,req_rollback_tag,req_we,req_uncache,req_wstrb,req_wdata,req_addr} = req_data;
+assign req_killed_by_flush = i_flush & req_flushable & rollback_younger_than(req_rollback_tag, i_flush_rollback_tag);
+assign o_now_allowin = lookup_allowin;
 
-always @(posedge clk)begin
-    if(~rst_n|i_flush)begin
-        lookup_valid <= 1'b0;
-        lookup_data <= {PreToDataBusLen{1'b0}};
-        lookup_cache_rtags <= {(CacheTagLen*CacheWayNum){1'b0}};
-        lookup_cache_rvalids <= {CacheWayNum{1'b0}};
-        lookup_cache_rdatas <= {(CacheLineDataLen*CacheWayNum){1'b0}};
-        lookup_cache_rdirtys <= {CacheWayNum{1'b0}};
-    end else if(o_now_allowin)begin
-        lookup_valid <= req_valid;
-        lookup_data <= req_data;
-        lookup_cache_rtags <= i_cache_rtags;
-        lookup_cache_rvalids <= i_cache_rvalids;
-        lookup_cache_rdatas <= i_cache_rdatas;
-        lookup_cache_rdirtys <= i_cache_rdirtys;
-    end
+function rollback_younger_than;
+    input [RollbackTagLen-1:0] current_tag;
+    input [RollbackTagLen-1:0] branch_tag;
+    reg current_flag;
+    reg branch_flag;
+    reg [RollbackTagLen-2:0] current_entry;
+    reg [RollbackTagLen-2:0] branch_entry;
+begin
+    current_flag = current_tag[RollbackTagLen-1];
+    branch_flag = branch_tag[RollbackTagLen-1];
+    current_entry = current_tag[RollbackTagLen-2:0];
+    branch_entry = branch_tag[RollbackTagLen-2:0];
+    rollback_younger_than = (current_flag == branch_flag) ?
+                            (current_entry > branch_entry) :
+                            (current_entry < branch_entry);
 end
+endfunction
 
 PipleLineBm #(PreToDataBusLen) ReadDCacheTablePipeBM_Item(
     .clk(clk),
@@ -115,7 +116,7 @@ PipleLineBm #(PreToDataBusLen) ReadDCacheTablePipeBM_Item(
     .i_now_allowin(o_now_allowin),
     .o_now_valid(req_valid),
     .o_now_data(req_data),
-    .i_flush(i_flush)
+    .i_flush(req_killed_by_flush)
 );
 
 ReadDCacheTable #(
@@ -125,24 +126,28 @@ ReadDCacheTable #(
     CacheLineDataLen,
     CacheTagLen,
     CacheIndexLen,
-    CacheOffsetLen
+    CacheOffsetLen,
+    RollbackTagLen
 )ReadDCacheTable_Item(
     .clk(clk),
     .rst_n(rst_n),
     .i_flush(i_flush),
-    .i_now_valid(lookup_valid&(~i_flush)),
-    .i_now_data(lookup_data),
+    .i_flush_rollback_tag(i_flush_rollback_tag),
+    .i_now_valid(req_valid&(~req_killed_by_flush)),
+    .i_now_data(req_data),
     .o_now_allowin(lookup_allowin),
+    .o_flush_downstream(o_flush_downstream),
     .i_next_allowin(i_next_to_allowin),
     .o_load_data_valid(o_load_data_valid),
     .o_load_data(o_load_data),
+    .o_load_data_rollback_tag(o_load_data_rollback_tag),
     .o_store_finish_valid(o_store_finish_valid),
-    .o_cache_re(),
-    .o_cache_raddr(),
-    .i_cache_rtags(lookup_cache_rtags),
-    .i_cache_rvalids(lookup_cache_rvalids),
-    .i_cache_rdatas(lookup_cache_rdatas),
-    .i_cache_rdirtys(lookup_cache_rdirtys),
+    .o_cache_re(o_cache_re),
+    .o_cache_raddr(o_cache_raddr),
+    .i_cache_rtags(i_cache_rtags),
+    .i_cache_rvalids(i_cache_rvalids),
+    .i_cache_rdatas(i_cache_rdatas),
+    .i_cache_rdirtys(i_cache_rdirtys),
     .o_cache_we(o_cache_we),
     .o_cache_wway(o_cache_wway),
     .o_cache_waddr(o_cache_waddr),
@@ -152,6 +157,7 @@ ReadDCacheTable #(
     .o_cache_wdirty(o_cache_wdirty),
     .i_not_hit_ready(i_not_hit_ready),
     .o_not_hit_req(o_not_hit_req),
+    .o_not_hit_we(o_not_hit_we),
     .o_not_hit_writeback_en(o_not_hit_writeback_en),
     .o_not_hit_refill_addr(o_not_hit_refill_addr),
     .o_not_hit_writeback_addr(o_not_hit_writeback_addr),

@@ -15,6 +15,7 @@ module DCacheMemorySwitchDataDram #(
  )(
     input  wire  clk      ,
     input  wire  rst_n    ,
+    input  wire  i_flush  ,
 
     //和cache miss处理的接口
     input  wire                         i_miss_req              ,
@@ -137,7 +138,7 @@ assign r_ns = cs_eq_ridle_ns|cs_eq_miss_writeback_ns|cs_eq_miss_waitb_ns|cs_eq_m
               cs_eq_mmio_read_addr_ns|cs_eq_mmio_read_data_ns|cs_eq_mmio_write_ns|cs_eq_mmio_waitb_ns|cs_eq_mmio_return_ns;
 
 always @(posedge clk)begin
-    if(~rst_n)begin
+    if(~rst_n|i_flush)begin
         r_cs <= RIDLE;
     end else begin
         r_cs <= r_ns;
@@ -150,7 +151,7 @@ assign miss_req_fire = i_miss_req&o_miss_ready;
 assign mmio_req_fire = i_mmio_req&o_mmio_ready;
 
 always @(posedge clk)begin
-    if(~rst_n)begin
+    if(~rst_n|i_flush)begin
         raddr <= {AddrLen{1'b0}};
         waddr <= {AddrLen{1'b0}};
         wdata <= {(DataElemLen*DataNumLen){1'b0}};
@@ -162,7 +163,7 @@ always @(posedge clk)begin
 end
 
 always @(posedge clk)begin
-    if(~rst_n)begin
+    if(~rst_n|i_flush)begin
         mmio_addr  <= {AddrLen{1'b0}};
         mmio_wdata <= {DataElemLen{1'b0}};
         mmio_wstrb <= 4'b0000;
@@ -187,7 +188,7 @@ assign mmio_write_done  = cs_eq_mmio_write&w_fire;
 assign mmio_read_done   = cs_eq_mmio_read_data&accept_data_fire;
 
 always @(posedge clk)begin
-    if(~rst_n)begin
+    if(~rst_n|i_flush)begin
         send_addr_finish <= 1'b0;
     end else if(miss_req_fire|mmio_req_fire|(cs_eq_miss_return&i_miss_rdata_ready))begin
         send_addr_finish <= 1'b0;
@@ -197,7 +198,7 @@ always @(posedge clk)begin
 end
 
 always @(posedge clk)begin
-    if(~rst_n)begin
+    if(~rst_n|i_flush)begin
         write_data_counter_value <= {DataNumLenLog2{1'b0}};
     end else if(miss_req_fire|mmio_req_fire|(cs_eq_miss_waitb&b_fire)|(cs_eq_mmio_waitb&b_fire))begin
         write_data_counter_value <= {DataNumLenLog2{1'b0}};
@@ -207,7 +208,7 @@ always @(posedge clk)begin
 end
 
 always @(posedge clk)begin
-    if(~rst_n)begin
+    if(~rst_n|i_flush)begin
         send_addr_counter_value <= {DataNumLenLog2{1'b0}};
     end else if(miss_req_fire|mmio_req_fire|(cs_eq_miss_return&i_miss_rdata_ready))begin
         send_addr_counter_value <= {DataNumLenLog2{1'b0}};
@@ -217,7 +218,7 @@ always @(posedge clk)begin
 end
 
 always @(posedge clk)begin
-    if(~rst_n)begin
+    if(~rst_n|i_flush)begin
         accept_data_counter_value <= {DataNumLenLog2{1'b0}};
     end else if(miss_req_fire|mmio_req_fire|(cs_eq_miss_return&i_miss_rdata_ready)|(cs_eq_mmio_return&i_mmio_data_ready))begin
         accept_data_counter_value <= {DataNumLenLog2{1'b0}};
@@ -227,7 +228,7 @@ always @(posedge clk)begin
 end
 
 always @(posedge clk)begin
-    if(~rst_n)begin
+    if(~rst_n|i_flush)begin
         read_pending_count <= {(DataNumLenLog2+1){1'b0}};
     end else if(miss_req_fire|mmio_req_fire|(cs_eq_miss_return&i_miss_rdata_ready))begin
         read_pending_count <= {(DataNumLenLog2+1){1'b0}};
@@ -239,7 +240,7 @@ always @(posedge clk)begin
 end
 
 always @(posedge clk)begin
-    if(~rst_n)begin
+    if(~rst_n|i_flush)begin
         mmio_rdata <= {DataElemLen{1'b0}};
     end else if(cs_eq_mmio_read_data&accept_data_fire)begin
         mmio_rdata <= i_mem_rdata;
@@ -249,7 +250,7 @@ end
 generate
     for(i=0;i<DataNumLen;i=i+1)begin:SaveDataGenerate
         always @(posedge clk)begin
-            if(~rst_n)begin
+            if(~rst_n|i_flush)begin
                 save_data[i] <= {DataElemLen{1'b0}};
             end else if(cs_eq_miss_access&accept_data_fire&(accept_data_counter_value==i[DataNumLenLog2-1:0]))begin
                 save_data[i] <= i_mem_rdata;

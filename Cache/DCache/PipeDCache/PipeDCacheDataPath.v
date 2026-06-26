@@ -11,14 +11,19 @@ module PipeDCacheDataPath #(
     parameter XLen=32,
     parameter BlockElemNum=4,
     parameter CacheLineDepth = 256,
-    parameter CacheWayNum=2
+    parameter CacheWayNum=2,
+    parameter RollbackTagLen=5
 )(
     input  wire clk,
     input  wire rst_n,
     input  wire i_flush,
+    input  wire [RollbackTagLen-1:0] i_flush_rollback_tag,
+    output wire o_flush_downstream,
 
     input  wire i_access_cache_req,
     input  wire i_access_cache_we,
+    input  wire [RollbackTagLen-1:0] i_access_rollback_tag,
+    input  wire i_access_flushable,
     input  wire [XLen-1:0] i_access_addr,
     input  wire [XLen-1:0] i_store_wdata,
     input  wire [3:0] i_store_wstrb,
@@ -28,6 +33,7 @@ module PipeDCacheDataPath #(
     input  wire i_access_cache_rdata_ready,
     output wire o_cache_rdata_valid,
     output wire [XLen-1:0] o_cache_rdata,
+    output wire [RollbackTagLen-1:0] o_cache_rdata_rollback_tag,
     output wire o_store_finish_valid,
 
     output wire o_mem_we,
@@ -71,6 +77,7 @@ wire cache_wdirty;
 
 wire not_hit_ready;
 wire not_hit_req;
+wire not_hit_we;
 wire not_hit_writeback_en;
 wire [XLen-1:0] not_hit_refill_addr;
 wire [XLen-1:0] not_hit_writeback_addr;
@@ -106,19 +113,160 @@ wire mem_mmio_ready;
 wire mem_mmio_data_valid;
 wire [XLen-1:0] mem_mmio_rdata;
 wire mem_mmio_data_ready;
+`ifdef SIMULATION
+(* keep = "true" *) reg [63:0] perf_dcache_access_counter;
+(* keep = "true" *) reg [63:0] perf_dcache_load_counter;
+(* keep = "true" *) reg [63:0] perf_dcache_store_counter;
+(* keep = "true" *) reg [63:0] perf_dcache_cacheable_counter;
+(* keep = "true" *) reg [63:0] perf_dcache_miss_counter;
+(* keep = "true" *) reg [63:0] perf_dcache_load_miss_counter;
+(* keep = "true" *) reg [63:0] perf_dcache_store_miss_counter;
+(* keep = "true" *) reg [63:0] perf_dcache_uncache_counter;
+(* keep = "true" *) reg [63:0] perf_dcache_cpu_wait_counter;
+(* keep = "true" *) reg [63:0] perf_dcache_miss_wait_counter;
+(* keep = "true" *) reg [63:0] perf_dcache_mem_wait_counter;
+(* keep = "true" *) reg [63:0] perf_dcache_mem_read_req_counter;
+(* keep = "true" *) reg [63:0] perf_dcache_mem_write_req_counter;
+(* keep = "true" *) reg [63:0] perf_dcache_mem_read_resp_counter;
+(* keep = "true" *) reg [63:0] perf_dcache_mem_write_resp_counter;
+reg perf_miss_is_store;
+wire perf_dcache_access_fire;
+wire perf_dcache_cacheable_access_fire;
+wire perf_dcache_miss_fire;
+wire perf_dcache_uncache_fire;
+wire perf_dcache_cpu_wait;
+wire perf_dcache_miss_wait;
+wire perf_dcache_mem_read_req_fire;
+wire perf_dcache_mem_write_req_fire;
+wire perf_dcache_mem_read_resp_fire;
+wire perf_dcache_mem_write_resp_fire;
+wire perf_dcache_mem_wait;
+`endif
 
 /*******************************complete logical function (逻辑功能实现)*******************************/
+`ifdef SIMULATION
+assign perf_dcache_access_fire = i_access_cache_req & o_accept_req_ready & ~i_flush;
+assign perf_dcache_cacheable_access_fire = i_access_cache_req & o_accept_req_ready & ~i_uncache & ~i_flush;
+assign perf_dcache_miss_fire = not_hit_req & not_hit_ready & ~i_flush;
+assign perf_dcache_uncache_fire = i_access_cache_req & o_accept_req_ready & i_uncache & ~i_flush;
+assign perf_dcache_cpu_wait = i_access_cache_req & ~o_accept_req_ready & ~i_flush;
+assign perf_dcache_miss_wait = not_hit_req & ~not_hit_ready & ~i_flush;
+assign perf_dcache_mem_read_req_fire = o_mem_re & i_mem_raddr_ready & ~i_flush;
+assign perf_dcache_mem_write_req_fire = o_mem_wdata_valid & i_mem_wdata_ready & ~i_flush;
+assign perf_dcache_mem_read_resp_fire = i_mem_rdata_valid & o_mem_rdata_ready & ~i_flush;
+assign perf_dcache_mem_write_resp_fire = i_mem_bvalid & o_mem_bready & ~i_flush;
+assign perf_dcache_mem_wait =
+    ((o_mem_re & ~i_mem_raddr_ready) |
+     (o_mem_wdata_valid & ~i_mem_wdata_ready) |
+     (i_mem_rdata_valid & ~o_mem_rdata_ready) |
+     (i_mem_bvalid & ~o_mem_bready)) & ~i_flush;
+
+always @(posedge clk) begin
+    if(~rst_n) begin
+        perf_dcache_access_counter <= 64'b0;
+        perf_dcache_load_counter <= 64'b0;
+        perf_dcache_store_counter <= 64'b0;
+        perf_dcache_cacheable_counter <= 64'b0;
+        perf_dcache_miss_counter <= 64'b0;
+        perf_dcache_load_miss_counter <= 64'b0;
+        perf_dcache_store_miss_counter <= 64'b0;
+        perf_dcache_uncache_counter <= 64'b0;
+        perf_dcache_cpu_wait_counter <= 64'b0;
+        perf_dcache_miss_wait_counter <= 64'b0;
+        perf_dcache_mem_wait_counter <= 64'b0;
+        perf_dcache_mem_read_req_counter <= 64'b0;
+        perf_dcache_mem_write_req_counter <= 64'b0;
+        perf_dcache_mem_read_resp_counter <= 64'b0;
+        perf_dcache_mem_write_resp_counter <= 64'b0;
+        perf_miss_is_store <= 1'b0;
+    end else begin
+        if(perf_dcache_access_fire) begin
+            perf_dcache_access_counter <= perf_dcache_access_counter + 64'b1;
+            if(i_access_cache_we) begin
+                perf_dcache_store_counter <= perf_dcache_store_counter + 64'b1;
+            end else begin
+                perf_dcache_load_counter <= perf_dcache_load_counter + 64'b1;
+            end
+        end
+        if(perf_dcache_cacheable_access_fire) begin
+            perf_dcache_cacheable_counter <= perf_dcache_cacheable_counter + 64'b1;
+        end
+        if(perf_dcache_miss_fire) begin
+            perf_dcache_miss_counter <= perf_dcache_miss_counter + 64'b1;
+            perf_miss_is_store <= not_hit_we;
+            if(not_hit_we) begin
+                perf_dcache_store_miss_counter <= perf_dcache_store_miss_counter + 64'b1;
+            end else begin
+                perf_dcache_load_miss_counter <= perf_dcache_load_miss_counter + 64'b1;
+            end
+        end
+        if(perf_dcache_uncache_fire) begin
+            perf_dcache_uncache_counter <= perf_dcache_uncache_counter + 64'b1;
+        end
+        if(perf_dcache_cpu_wait) begin
+            perf_dcache_cpu_wait_counter <= perf_dcache_cpu_wait_counter + 64'b1;
+        end
+        if(perf_dcache_miss_wait) begin
+            perf_dcache_miss_wait_counter <= perf_dcache_miss_wait_counter + 64'b1;
+        end
+        if(perf_dcache_mem_wait) begin
+            perf_dcache_mem_wait_counter <= perf_dcache_mem_wait_counter + 64'b1;
+        end
+        if(perf_dcache_mem_read_req_fire) begin
+            perf_dcache_mem_read_req_counter <= perf_dcache_mem_read_req_counter + 64'b1;
+        end
+        if(perf_dcache_mem_write_req_fire) begin
+            perf_dcache_mem_write_req_counter <= perf_dcache_mem_write_req_counter + 64'b1;
+        end
+        if(perf_dcache_mem_read_resp_fire) begin
+            perf_dcache_mem_read_resp_counter <= perf_dcache_mem_read_resp_counter + 64'b1;
+        end
+        if(perf_dcache_mem_write_resp_fire) begin
+            perf_dcache_mem_write_resp_counter <= perf_dcache_mem_write_resp_counter + 64'b1;
+        end
+    end
+end
+
+final begin
+    $display(
+        "CACHE_PERF dcache access=%0d load=%0d store=%0d cacheable=%0d hit=%0d miss=%0d load_miss=%0d store_miss=%0d uncache=%0d cpu_wait_cycles=%0d miss_wait_cycles=%0d mem_wait_cycles=%0d mem_read_req=%0d mem_write_req=%0d mem_read_resp=%0d mem_write_resp=%0d last_miss_is_store=%0d",
+        perf_dcache_access_counter,
+        perf_dcache_load_counter,
+        perf_dcache_store_counter,
+        perf_dcache_cacheable_counter,
+        perf_dcache_cacheable_counter - perf_dcache_miss_counter,
+        perf_dcache_miss_counter,
+        perf_dcache_load_miss_counter,
+        perf_dcache_store_miss_counter,
+        perf_dcache_uncache_counter,
+        perf_dcache_cpu_wait_counter,
+        perf_dcache_miss_wait_counter,
+        perf_dcache_mem_wait_counter,
+        perf_dcache_mem_read_req_counter,
+        perf_dcache_mem_write_req_counter,
+        perf_dcache_mem_read_resp_counter,
+        perf_dcache_mem_write_resp_counter,
+        perf_miss_is_store
+    );
+end
+`endif
+
 DCacheHitFlushPipeDataPath #(
     XLen,
     BlockElemNum,
     CacheLineDepth,
-    CacheWayNum
+    CacheWayNum,
+    RollbackTagLen
 )DCacheHitFlushPipeDataPath_Item(
     .clk(clk),
     .rst_n(rst_n),
     .i_flush(i_flush),
+    .i_flush_rollback_tag(i_flush_rollback_tag),
+    .o_flush_downstream(o_flush_downstream),
     .i_access_cache_req(i_access_cache_req),
     .i_access_cache_we(i_access_cache_we),
+    .i_access_rollback_tag(i_access_rollback_tag),
+    .i_access_flushable(i_access_flushable),
     .i_access_addr(i_access_addr),
     .i_store_wdata(i_store_wdata),
     .i_store_wstrb(i_store_wstrb),
@@ -127,6 +275,7 @@ DCacheHitFlushPipeDataPath #(
     .i_access_cache_rdata_ready(i_access_cache_rdata_ready),
     .o_cache_rdata_valid(o_cache_rdata_valid),
     .o_cache_rdata(o_cache_rdata),
+    .o_cache_rdata_rollback_tag(o_cache_rdata_rollback_tag),
     .o_store_finish_valid(o_store_finish_valid),
     .o_cache_re(cache_re),
     .o_cache_raddr(cache_raddr),
@@ -143,6 +292,7 @@ DCacheHitFlushPipeDataPath #(
     .o_cache_wdirty(cache_wdirty),
     .i_not_hit_ready(not_hit_ready),
     .o_not_hit_req(not_hit_req),
+    .o_not_hit_we(not_hit_we),
     .o_not_hit_writeback_en(not_hit_writeback_en),
     .o_not_hit_refill_addr(not_hit_refill_addr),
     .o_not_hit_writeback_addr(not_hit_writeback_addr),
@@ -189,6 +339,7 @@ DCacheNotHitStateCtrl #(
 )DCacheNotHitStateCtrl_Item(
     .clk(clk),
     .rst_n(rst_n),
+    .i_flush(o_flush_downstream),
     .o_ready(not_hit_ready),
     .i_not_hit_req(not_hit_req),
     .i_writeback_en(not_hit_writeback_en),
@@ -213,6 +364,7 @@ DCacheMMIOStateCtrl #(
 )DCacheMMIOStateCtrl_Item(
     .clk(clk),
     .rst_n(rst_n),
+    .i_flush(o_flush_downstream),
     .o_ready(mmio_ready),
     .i_mmio_req(mmio_req),
     .i_mmio_we(mmio_we),
@@ -239,6 +391,7 @@ DCacheMemorySwitchDataDram #(
 )DCacheMemorySwitchDataDram_Item(
     .clk(clk),
     .rst_n(rst_n),
+    .i_flush(o_flush_downstream),
     .i_miss_req(mem_miss_req),
     .i_miss_writeback_en(mem_miss_writeback_en),
     .i_miss_raddr(mem_miss_raddr),

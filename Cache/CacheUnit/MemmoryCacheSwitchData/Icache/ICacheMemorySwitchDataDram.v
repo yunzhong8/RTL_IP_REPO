@@ -128,6 +128,8 @@ wire send_addr_done,accept_data_done;
 wire [AddrLen-1:0]block_base_addr;
 wire [AddrLen-1:0]block_addr_offset;
 reg  send_addr_finish;
+reg  [DataNumLenLog2:0]outstanding_read_num;
+wire has_outstanding_read;
 
 //保存数据的独热码
 wire [DataNumLen-1:0] save_data_en_one_hot;
@@ -165,6 +167,22 @@ assign send_addr_fire       = o_axi_rd_req&i_axi_rd_ready;
 assign accept_data_fire     = i_axi_ret_valid&o_axi_ret_ready;
 assign send_addr_done       = send_addr_fire&(send_addr_counter_value==CounterMaxNum);
 assign accept_data_done     = accept_data_fire&(accept_data_counter_value==CounterMaxNum);
+
+assign has_outstanding_read = (outstanding_read_num != {(DataNumLenLog2+1){1'b0}});
+
+always @(posedge clk)begin
+    if(~rst_n|i_flush)begin
+        outstanding_read_num <= {(DataNumLenLog2+1){1'b0}};
+    end else if(cs_eq_return&i_receive_rdata_ready)begin
+        outstanding_read_num <= {(DataNumLenLog2+1){1'b0}};
+    end else begin
+        case({send_addr_fire,accept_data_fire})
+            2'b10: outstanding_read_num <= outstanding_read_num + {{DataNumLenLog2{1'b0}},1'b1};
+            2'b01: outstanding_read_num <= outstanding_read_num - {{DataNumLenLog2{1'b0}},1'b1};
+            default: outstanding_read_num <= outstanding_read_num;
+        endcase
+    end
+end
 
 always @(posedge clk)begin
     if(~rst_n|i_flush)begin
@@ -227,11 +245,11 @@ Reg  #(
 
 //和下级存储器交接
 //当前是访问态且地址还没发完的话就发读请求，ready握手成功后才进入下一个地址
-assign o_axi_rd_req    = cs_eq_access&(~send_addr_finish);
+assign o_axi_rd_req    = cs_eq_access&(~send_addr_finish)&(~i_flush);
 assign block_base_addr = raddr&{{(AddrLen-BlockAddrOffsetLen){1'b1}},{BlockAddrOffsetLen{1'b0}}};
 assign block_addr_offset = {{(AddrLen-BlockAddrOffsetLen){1'b0}},send_addr_counter_value,2'b0};
 assign o_axi_rd_addr   = block_base_addr|block_addr_offset;//计数器的低位作为地址索引
-assign o_axi_ret_ready = cs_eq_access;//访问态可以接收下级存储器返回的数据
+assign o_axi_ret_ready = cs_eq_access&has_outstanding_read&(~i_flush);//只接收已经发出地址后的返回数据
 
 //缓存128的数据
 //根据当前接收的数据计数器，生成对应的片选信号

@@ -152,6 +152,7 @@ module IcachePipeDataPath  #(
 
 //not_hit控制器
     wire handled_miss;
+    wire not_hit_controller_ready;
     wire not_hit_controller_accept_hit_control_req_ready;
 
     //回填cache
@@ -167,12 +168,43 @@ module IcachePipeDataPath  #(
     wire switcher_ready;
     wire [CacheLineDataLen-1:0]switcher_read_block_data;
     wire switcher_read_data_valid;
+    (* keep = "true" *) reg [63:0] perf_icache_access_counter;
+    (* keep = "true" *) reg [63:0] perf_icache_miss_counter;
+    wire perf_icache_access_fire;
+    wire perf_icache_miss_fire;
 /****************************************input decode(输入解码)***************************************/
 
 
 /****************************************output code(输出解码)***************************************/
 
 /*******************************complete logical function (逻辑功能实现)*******************************/
+assign perf_icache_access_fire = i_access_cache_req & o_accept_req_ready & ~i_flush;
+assign perf_icache_miss_fire = cache_miss & not_hit_controller_ready & ~i_flush;
+
+always @(posedge clk) begin
+    if(~rst_n) begin
+        perf_icache_access_counter <= 64'b0;
+        perf_icache_miss_counter <= 64'b0;
+    end else begin
+        if(perf_icache_access_fire) begin
+            perf_icache_access_counter <= perf_icache_access_counter + 64'b1;
+        end
+        if(perf_icache_miss_fire) begin
+            perf_icache_miss_counter <= perf_icache_miss_counter + 64'b1;
+        end
+    end
+end
+
+`ifdef SIMULATION
+final begin
+    $display(
+        "CACHE_PERF icache access=%0d hit=%0d miss=%0d",
+        perf_icache_access_counter,
+        perf_icache_access_counter - perf_icache_miss_counter,
+        perf_icache_miss_counter
+    );
+end
+`endif
 
 /*************************handle cache hit ****************/
 CacheHitFlushPipeDataPath  #(

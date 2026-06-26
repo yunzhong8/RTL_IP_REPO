@@ -124,6 +124,19 @@ wire hit_load_finish;
 wire miss_finish;
 wire mmio_finish;
 
+`ifdef SIMULATION
+// NAGI_PERF_COUNTER: label="DCache 命中次数"
+reg [63:0] perf_dcache_hit_counter;
+// NAGI_PERF_COUNTER: label="DCache 读 miss 次数"
+reg [63:0] perf_dcache_read_miss_counter;
+// NAGI_PERF_COUNTER: label="DCache 写 miss 次数"
+reg [63:0] perf_dcache_write_miss_counter;
+// NAGI_PERF_COUNTER: label="DCache dirty victim 次数"
+reg [63:0] perf_dcache_dirty_victim_counter;
+// NAGI_PERF_COUNTER: label="DCache clean victim 次数"
+reg [63:0] perf_dcache_clean_victim_counter;
+`endif
+
 genvar i;
 
 generate
@@ -284,5 +297,46 @@ assign o_mmio_wstrb = req_wstrb;
 assign o_cache_rdata_valid = cs_eq_wait_cpu_accept&(~ret_is_store);
 assign o_cache_rdata = ret_data;
 assign o_store_finish_valid = cs_eq_wait_cpu_accept&ret_is_store;
+
+`ifdef SIMULATION
+always @(posedge clk) begin
+    if (~rst_n) begin
+        perf_dcache_hit_counter <= 64'b0;
+        perf_dcache_read_miss_counter <= 64'b0;
+        perf_dcache_write_miss_counter <= 64'b0;
+        perf_dcache_dirty_victim_counter <= 64'b0;
+        perf_dcache_clean_victim_counter <= 64'b0;
+    end else begin
+        if (hit_load_finish || hit_store_finish) begin
+            perf_dcache_hit_counter <= perf_dcache_hit_counter + 64'b1;
+        end
+        if (miss_finish) begin
+            if (req_we) begin
+                perf_dcache_write_miss_counter <= perf_dcache_write_miss_counter + 64'b1;
+            end else begin
+                perf_dcache_read_miss_counter <= perf_dcache_read_miss_counter + 64'b1;
+            end
+        end
+        if (o_not_hit_req & i_not_hit_ready) begin
+            if (o_not_hit_writeback_en) begin
+                perf_dcache_dirty_victim_counter <= perf_dcache_dirty_victim_counter + 64'b1;
+            end else begin
+                perf_dcache_clean_victim_counter <= perf_dcache_clean_victim_counter + 64'b1;
+            end
+        end
+    end
+end
+
+final begin
+    $display(
+        "DCACHE_HIT_PERF hit=%0d read_miss=%0d write_miss=%0d dirty_victim=%0d clean_victim=%0d",
+        perf_dcache_hit_counter,
+        perf_dcache_read_miss_counter,
+        perf_dcache_write_miss_counter,
+        perf_dcache_dirty_victim_counter,
+        perf_dcache_clean_victim_counter
+    );
+end
+`endif
 
 endmodule

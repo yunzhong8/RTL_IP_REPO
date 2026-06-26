@@ -71,7 +71,7 @@ generate
         always @(posedge clk)begin
             if(~rst_n)begin
                 for( i=0;i<DataDepth;i=i+1)begin
-                    ram[i] <= i_init_data;
+                    ram[i] = i_init_data;
                 end
             end else begin
                 if(i_we)begin

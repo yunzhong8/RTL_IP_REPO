@@ -51,9 +51,9 @@ wire [1:0] state_update_turn_no_taken ;
 
 
 /****************************************output code(输出解码)***************************************/
-assign o_update_en = i_bht_state[1]!=i_actual_taken;
 /*******************************complete logical function (逻辑功能实现)*******************************/
 assign predict_taken = i_bht_state[1];
+assign o_update_en = i_bht_state[1]!=i_actual_taken;
 
 //往taken方向的bht状态更新
 assign state_update_turn_taken =  predict_taken ? StrongTaken :(//10,11--->11

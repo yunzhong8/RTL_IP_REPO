@@ -12,6 +12,7 @@ module DCacheMMIOStateCtrl #(
 )(
     input  wire clk,
     input  wire rst_n,
+    input  wire i_flush,
 
     //和hit状态机的接口
     output wire o_ready,
@@ -50,6 +51,7 @@ reg [XLen-1:0] mmio_addr;
 reg [XLen-1:0] mmio_wdata;
 reg [3:0] mmio_wstrb;
 reg mem_req_sent;
+reg req_saved_delay;
 
 wire save_req_en;
 wire mem_req_fire;
@@ -63,7 +65,7 @@ assign cs_eq_wait_mem_ns = cs_eq_wait_mem?(mem_data_fire ? RIDLE : WAIT_MEM):ERR
 assign r_ns = cs_eq_ridle_ns|cs_eq_wait_mem_ns;
 
 always @(posedge clk)begin
-    if(~rst_n)begin
+    if(~rst_n|i_flush)begin
         r_cs <= RIDLE;
     end else begin
         r_cs <= r_ns;
@@ -73,7 +75,7 @@ end
 assign save_req_en = cs_eq_ridle&i_mmio_req;
 
 always @(posedge clk)begin
-    if(~rst_n)begin
+    if(~rst_n|i_flush)begin
         mmio_we    <= 1'b0;
         mmio_addr  <= {XLen{1'b0}};
         mmio_wdata <= {XLen{1'b0}};
@@ -90,24 +92,30 @@ assign mem_req_fire = o_mem_req&i_mem_ready;
 assign mem_data_fire = i_mem_data_valid&o_mem_data_ready;
 
 always @(posedge clk)begin
-    if(~rst_n)begin
+    if(~rst_n|i_flush)begin
         mem_req_sent <= 1'b0;
+        req_saved_delay <= 1'b0;
     end else if(mem_data_fire)begin
         mem_req_sent <= 1'b0;
+        req_saved_delay <= 1'b0;
+    end else if(save_req_en)begin
+        req_saved_delay <= 1'b1;
+    end else if(req_saved_delay)begin
+        req_saved_delay <= 1'b0;
     end else if(mem_req_fire)begin
         mem_req_sent <= 1'b1;
     end
 end
 
 assign o_ready = cs_eq_ridle;
-assign o_mem_req = cs_eq_wait_mem&(~mem_req_sent);
+assign o_mem_req = cs_eq_wait_mem&(~mem_req_sent)&(~req_saved_delay);
 assign o_mem_we = mmio_we;
 assign o_mem_addr = mmio_addr;
 assign o_mem_wdata = mmio_wdata;
 assign o_mem_wstrb = mmio_wstrb;
-assign o_mem_data_ready = cs_eq_wait_mem;
+assign o_mem_data_ready = cs_eq_wait_mem&(~i_flush);
 
-assign o_mmio_finish = mem_data_fire;
+assign o_mmio_finish = mem_data_fire&(~i_flush);
 assign o_mmio_rdata = i_mem_rdata;
 
 endmodule

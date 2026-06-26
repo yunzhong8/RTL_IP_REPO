@@ -14,10 +14,16 @@ bug:
 
 module IndetifyInstType #(
     parameter InstLen=32,
-    parameter InstNum=20
+    parameter InstNum=46,
+    parameter FuTypeWidth=2,
+    parameter FuTypeMem=2'd0,
+    parameter FuTypeAlu=2'd1,
+    parameter FuTypeMdu=2'd2,
+    parameter FuTypeBru=2'd3
 )(
     input   wire  [InstLen-1:0] i_inst,
-    output  wire [InstNum-1:0] o_inst_type 
+    output  wire [InstNum-1:0] o_inst_type,
+    output  wire [FuTypeWidth-1:0] o_inst_fu_type
 );
 /***************************************parameter define(常量定义)**************************************/
 
@@ -71,12 +77,27 @@ wire  inst_mod_wu    ;
 wire  inst_slli_w    ;
 wire  inst_srli_w    ;
 wire  inst_srai_w    ;
+wire  inst_mem       ;
+wire  inst_mdu       ;
+wire  inst_bru       ;
 
 assign o_inst_type={inst_slti, inst_sltui, inst_andi, inst_xori, inst_ld_b, inst_ld_h, inst_ld_bu, inst_ld_hu, inst_st_b, inst_st_h,
  inst_ori, inst_blt, inst_bge, inst_bltu, inst_bgeu, inst_pcaddu12i, inst_add_w, inst_sub_w, inst_slt, inst_sltu, inst_nor, inst_and, inst_or, inst_xor, inst_sll_w, inst_srl_w, inst_sra_w,
  inst_mul_w, inst_mulh_w, inst_mulh_wu, inst_div_w, inst_mod_w, inst_div_wu, inst_mod_wu,
  inst_slli_w, inst_srli_w, inst_srai_w,
  inst_addi_w, inst_ld_w, inst_st_w, inst_jirl, inst_b, inst_bl, inst_beq, inst_bne, inst_lu12i_w };
+
+assign inst_mem = inst_ld_b | inst_ld_h | inst_ld_w | inst_ld_bu | inst_ld_hu |
+                  inst_st_b | inst_st_h | inst_st_w;
+assign inst_mdu = inst_mul_w | inst_mulh_w | inst_mulh_wu |
+                  inst_div_w | inst_mod_w | inst_div_wu | inst_mod_wu;
+assign inst_bru = inst_jirl | inst_b | inst_bl | inst_beq | inst_bne |
+                  inst_blt | inst_bge | inst_bltu | inst_bgeu;
+
+assign o_inst_fu_type = inst_mem ? FuTypeMem :
+                        inst_mdu ? FuTypeMdu :
+                        inst_bru ? FuTypeBru :
+                                   FuTypeAlu;
 
 /*******************************complete logical function (逻辑功能实现)*******************************/
 assign inst_add_w        = i_inst[31:15] == 17'b00000000000100000;

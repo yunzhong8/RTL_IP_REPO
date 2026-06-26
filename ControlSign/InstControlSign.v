@@ -13,7 +13,7 @@ bug:
 \*************/
 `include "DefineBusLenWidth.vh"
 module InstControlSign #(
-    parameter InstNum=20,
+    parameter InstNum=46,
     parameter SignLen=32,
     parameter AluOpLen=5
 )(

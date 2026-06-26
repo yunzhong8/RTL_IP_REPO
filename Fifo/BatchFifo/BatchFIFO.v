@@ -120,21 +120,21 @@ generate
     end
 endgenerate
 /*******************************complete logical function (逻辑功能实现)*******************************/
-//计算写地址向量
+//计算order写地址向量
 generate
     for(i=0;i<FIFO_WRITE_MAX_NUM;i=i+1)begin:generate_write_ptr
         assign write_ptrs[i]= head_ptr+i;
     end
 endgenerate
 
-//计算清理地址向量
+//计算order清理地址向量
 generate
     for(i=0;i<FIFO_CLEAR_MAX_NUM;i=i+1)begin:genenrate_clear_ptr
         assign  clear_ptrs[i]= tail_ptr+i;
     end
 endgenerate
 
-//计算读地址向量
+//计算order读地址向量
 generate
     for(i=0;i<FIFO_READ_MAX_NUM;i=i+1)begin:generate_read_ptr
         assign  read_ptrs[i]= tail_ptr+i;
@@ -235,6 +235,7 @@ assign  clear_enable = |i_clear_enable_vector && (item_count >= num_to_clear) ;
             end
         end
     end 
+
 // fifo长度
 always @(posedge clk or posedge rst_n) begin
     if (~rst_n |i_flush) begin

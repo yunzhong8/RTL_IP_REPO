@@ -68,11 +68,6 @@ module ReadCacheTablePipe #(
 wire req_valid;
 wire [PreToDataBusLen-1:0 ]req_data;
 wire lookup_allowin;
-reg  lookup_valid;
-reg  [PreToDataBusLen-1:0]lookup_data;
-reg  [CacheTagLen*CacheWayNum-1:0]lookup_cache_rtags;
-reg  [CacheWayNum-1:0]lookup_cache_rvalids;
-reg  [CacheLineDataLen*CacheWayNum-1:0]lookup_cache_rdatas;
 wire raw_to_next_valid;
 wire [ToNextDataBusLen-1:0]raw_to_next_data_bus;
 wire raw_is_miss;
@@ -83,23 +78,7 @@ wire [CacheIndexLen-1:0]unused_cache_raddr;
 
 assign o_cache_re    = req_valid&(~i_flush);
 assign o_cache_raddr = req_data[CacheIndexLen+CacheOffsetLen-1:CacheOffsetLen];
-assign o_now_allowin = (!lookup_valid)||lookup_allowin;
-
-always @(posedge clk)begin
-    if(~rst_n|i_flush)begin
-        lookup_valid <= 1'b0;
-        lookup_data <= {PreToDataBusLen{1'b0}};
-        lookup_cache_rtags <= {(CacheTagLen*CacheWayNum){1'b0}};
-        lookup_cache_rvalids <= {CacheWayNum{1'b0}};
-        lookup_cache_rdatas <= {(CacheLineDataLen*CacheWayNum){1'b0}};
-    end else if(o_now_allowin)begin
-        lookup_valid <= req_valid;
-        lookup_data <= req_data;
-        lookup_cache_rtags <= i_cache_rtags;
-        lookup_cache_rvalids <= i_cache_rvalids;
-        lookup_cache_rdatas <= i_cache_rdatas;
-    end
-end
+assign o_now_allowin = lookup_allowin;
 
 always @(posedge clk)begin
     if(~rst_n|i_flush)begin
@@ -142,16 +121,16 @@ ReadCacheTable #(PreToDataBusLen,ToNextDataBusLen,
 ) ReadCacheTable_item(
 
     //和本级缓存的握手信号
-    .i_now_valid   (lookup_valid&~i_flush), //当前缓存是否保存一个有效数据要被处理
-    .i_now_data    (lookup_data),//当前缓存中保存的数据  
+    .i_now_valid   (req_valid&~i_flush), //当前缓存是否保存一个有效数据要被处理
+    .i_now_data    (req_data),//当前缓存中保存的数据  
     .o_now_allowin (lookup_allowin),  //是否允许缓存存入新数据：条件：当前数据本组合逻辑已经处理完成and下一级流水级允许输入
 
     //和cache table交互
     .o_cache_re      (unused_cache_re),
     .o_cache_raddr   (unused_cache_raddr),
-    .i_cache_rtags   (lookup_cache_rtags),
-    .i_cache_rvalids (lookup_cache_rvalids),
-    .i_cache_rdatas  (lookup_cache_rdatas),
+    .i_cache_rtags   (i_cache_rtags),
+    .i_cache_rvalids (i_cache_rvalids),
+    .i_cache_rdatas  (i_cache_rdatas),
 
 
      //触发未命中的状态机接口
